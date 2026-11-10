@@ -8,7 +8,7 @@ namespace implemented
 {
     class Camera
     {
-     public:
+    public:
         Camera()
         {
             position    = glm::vec3(0, 2, 5);
@@ -51,13 +51,15 @@ namespace implemented
             // TODO(student): Translate the camera using the `forward` vector.
             // What's the difference between `TranslateForward()` and
             // `MoveForward()`?
-
+            position = position + glm::normalize(forward) * distance;
         }
 
         void TranslateUpward(float distance)
         {
             // TODO(student): Translate the camera using the `up` vector.
+            // glm::mat4 View = glm::lookAt(glm::vec3 position, glm::vec3 directieVizualizare, glm::vec3 cameraUP);
 
+            position = position + glm::normalize(up) * distance;
         }
 
         void TranslateRight(float distance)
@@ -73,6 +75,8 @@ namespace implemented
             // ground plane), which makes more sense because we will keep the
             // same distance from the ground plane.
 
+            // proiectez right pe pode (plan)
+            position = position + glm::normalize(glm::vec3(right.x, 0, right.z)) * distance;
         }
 
         void RotateFirstPerson_OX(float angle)
@@ -80,6 +84,11 @@ namespace implemented
             // TODO(student): Compute the new `forward` and `up` vectors.
             // Don't forget to normalize the vectors! Use `glm::rotate()`.
 
+            auto rotationMatrix = glm :: rotate(glm::mat4(1.0f), angle, right); // roteste la angle in jurul axei right
+
+            forward = rotationMatrix * glm:: vec4(forward, 0.0f);
+            forward = normalize(forward);
+            up = glm::cross(right, forward); 
         }
 
         void RotateFirstPerson_OY(float angle)
@@ -88,6 +97,12 @@ namespace implemented
             // vectors. Use `glm::rotate()`. Don't forget to normalize the
             // vectors!
 
+            auto rotationMatrix = glm :: rotate(glm::mat4(1.0f), angle,  glm::vec3(0, 1, 0)); // axa OY a lumii, nu up ul camerei
+
+            forward = rotationMatrix * glm:: vec4(forward, 0.0f);
+            forward = normalize(forward);
+            right = normalize(rotationMatrix * glm::vec4(right, 0.0f)); // normalizam right intrucat il modificam
+            up = glm::cross(right, forward);  
         }
 
         void RotateFirstPerson_OZ(float angle)
@@ -96,6 +111,12 @@ namespace implemented
             // `forward` stays the same. Use `glm::rotate()`. Don't forget
             // to normalize the vectors!
 
+            auto rotationMatrix = glm :: rotate(glm::mat4(1.0f), angle, forward);
+
+            right = rotationMatrix * glm:: vec4(right, 0.0f);
+            right = normalize(right);
+            up = glm::cross(right, forward); 
+
         }
 
         void RotateThirdPerson_OX(float angle)
@@ -103,6 +124,13 @@ namespace implemented
             // TODO(student): Rotate the camera in third-person mode around
             // the OX axis. Use `distanceToTarget` as translation distance.
 
+            // position += forward * distanceToTarget;
+            // RotateFirstPerson_OX(angle);
+            // position -= forward * distanceToTarget;
+
+            TranslateForward(distanceToTarget); // camera se muta fix in tinta
+            RotateFirstPerson_OX(angle); // roteste orientarea pe loc (in jurul tintei)
+            TranslateForward(-distanceToTarget); // te da inapoi pe noul forward, adica in alt punct de pe sfera, dar tot cu fata spre ea
         }
 
         void RotateThirdPerson_OY(float angle)
@@ -110,13 +138,18 @@ namespace implemented
             // TODO(student): Rotate the camera in third-person mode around
             // the OY axis.
 
+            TranslateForward(distanceToTarget); // camera se muta fix in tinta
+            RotateFirstPerson_OY(angle); // roteste orientarea pe loc (in jurul tintei)
+            TranslateForward(-distanceToTarget);
         }
 
         void RotateThirdPerson_OZ(float angle)
         {
             // TODO(student): Rotate the camera in third-person mode around
             // the OZ axis.
-
+            TranslateForward(distanceToTarget); // camera se muta fix in tinta
+            RotateFirstPerson_OZ(angle); // roteste orientarea pe loc (in jurul tintei)
+            TranslateForward(-distanceToTarget); 
         }
 
         glm::mat4 GetViewMatrix()
@@ -130,7 +163,7 @@ namespace implemented
             return position + forward * distanceToTarget;
         }
 
-     public:
+    public:
         float distanceToTarget;
         glm::vec3 position;
         glm::vec3 forward;

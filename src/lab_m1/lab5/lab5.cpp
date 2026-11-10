@@ -26,6 +26,17 @@ Lab5::~Lab5()
 
 void Lab5::Init()
 {
+    isPerspective = true;
+    fov   = RADIANS(60);
+    zNear = 0.01f;
+    zFar  = 200.0f;
+
+    orthoTop    = 5.0f;
+    orthoBottom = -5.0f;
+    orthoRight  = 5.0f * window->props.aspectRatio;
+    orthoLeft   = -orthoRight;
+
+    projectionMatrix = glm::perspective(fov, window->props.aspectRatio, zNear, zFar);
     renderCameraTarget = false;
 
     camera = new implemented::Camera();
@@ -43,9 +54,22 @@ void Lab5::Init()
         meshes[mesh->GetMeshID()] = mesh;
     }
 
+    {
+        Mesh* mesh = new Mesh("teapot");
+        mesh->LoadMesh(PATH_JOIN(window->props.selfDir, RESOURCE_PATH::MODELS, "primitives"), "teapot.obj");
+        meshes[mesh->GetMeshID()] = mesh;
+    }
+
+    {
+        Mesh* mesh = new Mesh("quad");
+        mesh->LoadMesh(PATH_JOIN(window->props.selfDir, RESOURCE_PATH::MODELS, "primitives"), "quad.obj");
+        meshes[mesh->GetMeshID()] = mesh;
+    }
+
+
     // TODO(student): After you implement the changing of the projection
     // parameters, remove hardcodings of these parameters
-    projectionMatrix = glm::perspective(RADIANS(60), window->props.aspectRatio, 0.01f, 200.0f);
+    //projectionMatrix = glm::perspective(RADIANS(60), window->props.aspectRatio, 0.01f, 200.0f);
 
 }
 
@@ -90,6 +114,21 @@ void Lab5::Update(float deltaTimeSeconds)
     // `RenderMesh()` that we've been using up until now. This new
     // function uses the view matrix from the camera that you just
     // implemented, and the local projection matrix.
+    {
+        glm::mat4 modelMatrix = glm::mat4(1);
+        modelMatrix = glm::translate(modelMatrix, glm::vec3(-4, 0.5f, -2));
+        modelMatrix = glm::rotate(modelMatrix, RADIANS(30.0f), glm::vec3(0, 1, 0));
+        modelMatrix = glm::scale(modelMatrix, glm::vec3(0.5f));
+        RenderMesh(meshes["teapot"], shaders["VertexNormal"], modelMatrix);
+    }
+
+    {
+        glm::mat4 modelMatrix = glm::mat4(1);
+        modelMatrix = glm::translate(modelMatrix, glm::vec3(3, 1.5f, -3));
+        modelMatrix = glm::rotate(modelMatrix, RADIANS(45.0f), glm::vec3(0, 0, 1));
+        modelMatrix = glm::scale(modelMatrix, glm::vec3(0.5f, 2.0f, 0.5f));
+        RenderMesh(meshes["sphere"], shaders["VertexNormal"], modelMatrix);
+    }
 
     // Render the camera target. This is useful for understanding where
     // the rotation point is, when moving in third-person camera mode.
@@ -139,32 +178,48 @@ void Lab5::OnInputUpdate(float deltaTime, int mods)
 
         if (window->KeyHold(GLFW_KEY_W)) {
             // TODO(student): Translate the camera forward
+            camera->TranslateForward(deltaTime * cameraSpeed);
 
         }
 
         if (window->KeyHold(GLFW_KEY_A)) {
             // TODO(student): Translate the camera to the left
+            camera->TranslateRight( - deltaTime * cameraSpeed);
 
         }
 
         if (window->KeyHold(GLFW_KEY_S)) {
             // TODO(student): Translate the camera backward
-
+            camera->TranslateForward(- deltaTime * cameraSpeed);
         }
 
         if (window->KeyHold(GLFW_KEY_D)) {
             // TODO(student): Translate the camera to the right
-
+            camera->TranslateRight(deltaTime * cameraSpeed);
         }
 
         if (window->KeyHold(GLFW_KEY_Q)) {
             // TODO(student): Translate the camera downward
-
+            camera->TranslateUpward(deltaTime * cameraSpeed);
+            
         }
 
         if (window->KeyHold(GLFW_KEY_E)) {
             // TODO(student): Translate the camera upward
+            camera->TranslateRight(deltaTime * cameraSpeed);
+        }
 
+        if (isPerspective)
+        {
+            float fovSpeed = RADIANS(30);
+
+            if (window->KeyHold(GLFW_KEY_Z)) {
+                fov += fovSpeed * deltaTime;
+            }
+            if (window->KeyHold(GLFW_KEY_X)) {
+                fov -= fovSpeed * deltaTime;
+            }
+            projectionMatrix = glm::perspective(fov, window->props.aspectRatio, zNear, zFar);
         }
     }
 
@@ -184,7 +239,17 @@ void Lab5::OnKeyPress(int key, int mods)
         renderCameraTarget = !renderCameraTarget;
     }
     // TODO(student): Switch projections
+    if (key == GLFW_KEY_O)
+    {
+        isPerspective = false;
+        projectionMatrix = glm::ortho(orthoLeft, orthoRight, orthoBottom, orthoTop, zNear, zFar);
+    }
 
+    if (key == GLFW_KEY_P)
+    {
+        isPerspective = true;
+        projectionMatrix = glm::perspective(fov, window->props.aspectRatio, zNear, zFar);
+    }
 }
 
 
@@ -208,15 +273,17 @@ void Lab5::OnMouseMove(int mouseX, int mouseY, int deltaX, int deltaY)
             // TODO(student): Rotate the camera in first-person mode around
             // OX and OY using `deltaX` and `deltaY`. Use the sensitivity
             // variables for setting up the rotation speed.
-
+            camera->RotateFirstPerson_OX(deltaY * sensivityOX);
+            camera->RotateFirstPerson_OY(deltaX * sensivityOY);
         }
-
+        
         if (window->GetSpecialKeyState() & GLFW_MOD_CONTROL) {
             renderCameraTarget = true;
             // TODO(student): Rotate the camera in third-person mode around
             // OX and OY using `deltaX` and `deltaY`. Use the sensitivity
             // variables for setting up the rotation speed.
-
+            camera->RotateFirstPerson_OX(deltaY  * sensivityOX);
+            camera->RotateFirstPerson_OY(deltaX * sensivityOY);
         }
     }
 }

@@ -216,50 +216,6 @@ Mesh* meshes::CreateHeart(
     return heart;
 }
 
-// Mesh* meshes::CreateSword(
-//     const std::string &name,
-//     glm::vec3 center,
-//     float a,
-//     float b,
-//     float c,
-//     glm::vec3 color,
-//     bool fill)
-// {
-//     const int segments = 7000;
-//     std::vector<unsigned int> indices;
-//     std::vector<VertexFormat> vertices;
-//     vertices.push_back(VertexFormat(center, color));
-
-//     for(int i = 1; i < segments; i++){
-//         float theta = 2.0f * glm::pi<float>() * i / segments;
-//         float radius = a + b * std::sin(segments * theta) / (c + i * std::cos(theta));
-//         glm::vec3 offset = glm::vec3(radius * std::cos(theta), radius * std::sin(theta), 0);
-//         vertices.push_back(VertexFormat(center + offset, color));
-//     };
-
-//     Mesh* sword = new Mesh(name);
-    
-//     if (!fill) {
-//         sword->SetDrawMode(GL_LINE_LOOP);
-//         for(int i = 0; i <= segments; i++){
-//             indices.push_back(i);
-//         }
-//     } else {
-//         int next;
-//         for(int i = 1; i <= segments; i++){
-//             if(i == segments)
-//                 next = 1;
-//             else next = i + 1;
-//             indices.push_back(0);
-//             indices.push_back(i);
-//             indices.push_back(next);
-//         }
-//     }
-
-//     sword->InitFromData(vertices, indices);
-//     return sword;
-// }
-
 Mesh* meshes::CreateSword(
     const std::string &name,
     glm::vec3 leftBottomCorner,
