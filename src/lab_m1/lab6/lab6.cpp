@@ -111,7 +111,8 @@ Mesh* Lab6::CreateMesh(const char *name, const std::vector<VertexFormat> &vertic
 
     // Set vertex position attribute
     glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(VertexFormat), 0);
+    // pe pipeline 0 se trimit la shader 3 float-uri pe care nu le normalizam
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(VertexFormat), 0); 
 
     // Set vertex normal attribute
     glEnableVertexAttribArray(1);
@@ -193,20 +194,26 @@ void Lab6::RenderSimpleMesh(Mesh *mesh, Shader *shader, const glm::mat4 & modelM
 
     // Render an object using the specified shader and the specified position
     glUseProgram(shader->program);
-
+    
     // TODO(student): Get shader location for uniform mat4 "Model"
-
+    int locationModel = glGetUniformLocation(shader->program, "Model"); // exact numele
+    
     // TODO(student): Set shader uniform "Model" to modelMatrix
+    glUniformMatrix4fv(locationModel, 1, GL_FALSE, glm::value_ptr(modelMatrix)); // locatie, cate matrice voi trimite, daca e transpusa
 
     // TODO(student): Get shader location for uniform mat4 "View"
+    int locationView = glGetUniformLocation(shader->program, "View");
 
     // TODO(student): Set shader uniform "View" to viewMatrix
     glm::mat4 viewMatrix = GetSceneCamera()->GetViewMatrix();
+    glUniformMatrix4fv(locationView, 1, GL_FALSE, glm::value_ptr(viewMatrix));
 
     // TODO(student): Get shader location for uniform mat4 "Projection"
+    int locationProjection = glGetUniformLocation(shader->program, "Projection");
 
     // TODO(student): Set shader uniform "Projection" to projectionMatrix
     glm::mat4 projectionMatrix = GetSceneCamera()->GetProjectionMatrix();
+    glUniformMatrix4fv(locationProjection, 1, GL_FALSE, glm::value_ptr(projectionMatrix));
 
     // Draw the object
     glBindVertexArray(mesh->GetBuffers()->m_VAO);
