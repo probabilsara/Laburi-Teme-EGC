@@ -12,15 +12,21 @@ public:
     Player();
     void initDeck(); // 30 cards: Knight - 10, SpecialKnight - 5, Witch - 7, Ghost - 5, Giant - 3 -------- 1 special card for each (randomly chosen)
     void initHand();
+    void initMana();
     const std::vector<Card>& getDeck() const;
     const Hand& getHand() const;
     void drawCard();
-    // void initBoard() const;
 
+    const Card& getHero() const;
+    const Mana& getMana() const;
+    const std::vector<Card>& getBoard() const;
+    
+    bool playCard(size_t index);
 private:
     std::vector<Card> deck;
     std::vector<Card> board;
 
+    Card hero;
     Hand hand;
     Mana mana;
 };

@@ -3,9 +3,11 @@
 #include <chrono>
 #include <random>
 
-Player::Player(){
-    initDeck();
-    initHand();
+Player::Player()
+    : hero(CardType::Hero){
+        initDeck();
+        initHand();
+       // initMana();
 }
 
 void Player::initDeck(){
@@ -17,14 +19,7 @@ void Player::initDeck(){
     for(int i = 0; i < 5; i++){ deck.push_back(CardType::Ghost);}
     for(int i = 0; i < 3; i++){ deck.push_back(CardType::Giant);}
 
-    
-    // deck.push_back(SpecialCardType::Heal);
-    // deck.push_back(SpecialCardType::LifeSteal);
-    // deck.push_back(SpecialCardType::Charge);
-    // deck.push_back(SpecialCardType::Tank);
-    // deck.push_back(SpecialCardType::Silence);
-
-    unsigned seed = std::chrono::system_clock::now().time_since_epoch().count();
+    unsigned seed = std::chrono::system_clock::now().time_since_epoch().count(); // wtf may need to change
     std::shuffle(deck.begin(), deck.end(), std::default_random_engine(seed));
     // std::shuffle(deck.begin(), deck.end());
 }
@@ -42,6 +37,9 @@ const std::vector<Card>& Player::getDeck() const{
 const Hand& Player::getHand() const{
     return hand;
 }
+const std::vector<Card>& Player::getBoard() const{
+    return board;
+}
 
 void Player::drawCard(){
     if(deck.empty())
@@ -50,4 +48,26 @@ void Player::drawCard(){
     Card topCard = deck.back();
     deck.pop_back();
     hand.addCard(topCard);
+}
+
+const Card& Player::getHero() const{
+    return hero;
+}
+
+const Mana& Player::getMana() const{
+    return mana;
+}
+
+bool Player::playCard(size_t index){
+    if(index >= hand.getCards().size()) return false;
+    
+    Card currentCard = hand.getCards()[index];
+    if(mana.canSpend(currentCard.getManaCost())){
+        mana.spend(currentCard.getManaCost());
+        hand.removeCard(index, currentCard);
+        board.push_back(currentCard);
+        return true;
+    }
+
+    return false;
 }
