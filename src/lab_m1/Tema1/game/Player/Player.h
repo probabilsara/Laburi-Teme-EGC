@@ -21,6 +21,7 @@ public:
     const Mana& getMana() const;
     const std::vector<Card>& getBoard() const;
     
+    void startTurn(); // +1 mana capacity, refill, draw a card
     bool playCard(size_t index);
 private:
     std::vector<Card> deck;

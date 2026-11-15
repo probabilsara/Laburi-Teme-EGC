@@ -1,7 +1,7 @@
 #include "Mana.h"
 
 Mana::Mana()
-    : current(1), capacity(1) {}
+    : current(0), capacity(0) {}
 
 int Mana::getCurrent() const{
     return current;

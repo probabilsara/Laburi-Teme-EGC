@@ -22,13 +22,7 @@ namespace saraScene
         void OnMouseBtnRelease(int mouseX, int mouseY, int button, int mods) override;
 
     protected:
-        float cx, cy;
         glm::mat3 modelMatrix;
-        float translateX, translateY;
-        float scaleX, scaleY;
-        float angularStep;
-        float angularStep2;
-        float translateDir, scaleDir;
 
         float tableWidth = 1000, tableHeight = 200, gapBetweenTables = 20;
         float tableX, playerTableBottomY, opponentTableBottomY;
@@ -37,28 +31,10 @@ namespace saraScene
         float heroCardWidth = 110;
         float heroCardHeight = 150;
 
-        //std::vector<Card> cards;
         Game game;
 
-        float manaPointWidth = 30;
-        float manaPonintHeight = 40;
-
-        float squareSide = 100;
-        float rectangleWidth = 80;
-        float rectangleHeight = 120;
-        float triangleSide = 100;
-        float diamondWidth = 100;
-        float diamondHeight = 200;
-        float heartSize = 30;
-
-        float baseWidth = 60;
-        float baseHeight = 10;
-        float edgeWidth = 20;
-        float edgeHeight = 100;
-        float tip = 100;
-
-
         float manaBottomCornerX, manaBottomCornerY;
+
     private:
         void FrameStart() override;
         void Update(float deltaTimeSeconds) override;
@@ -66,7 +42,7 @@ namespace saraScene
 
         void renderCard(const Card& card, float x, float y, float w, float h);
         void renderCardBack(float x, float y, float w, float h);
-        
+
         void renderHand(const Hand& hand, float y, bool faceUp, float left, float right, int skipIndex = -1);
         void renderBoard(const std::vector<Card>& board, float y);
         glm::vec2 handSlot(size_t index, size_t count) const;
@@ -89,5 +65,14 @@ namespace saraScene
         void renderDeck(size_t count, float x, float y);
         void renderHero(const Card& hero, float x, float y);
         void renderMana(const Mana& mana);
+
+        // end-turn button and turn timer
+        float buttonX = 0, buttonY = 0;
+        float buttonRadius = 32; // black outer circle
+        static constexpr float turnDuration = 30;
+        float turnTimeLeft = turnDuration;
+        float opponentDelay = 0;   // pause before the opponent moves, so its turn is visible
+        
+        void endPlayerTurn();
     };
 }

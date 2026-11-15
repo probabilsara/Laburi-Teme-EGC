@@ -58,9 +58,14 @@ const Mana& Player::getMana() const{
     return mana;
 }
 
+void Player::startTurn(){
+    mana.addMana();
+    drawCard();
+}
+
 bool Player::playCard(size_t index){
     if(index >= hand.getCards().size()) return false;
-    
+
     Card currentCard = hand.getCards()[index];
     if(mana.canSpend(currentCard.getManaCost())){
         mana.spend(currentCard.getManaCost());

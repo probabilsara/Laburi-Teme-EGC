@@ -38,7 +38,7 @@ glm::vec3 Scene::getCardColor(CardType type) const{
         case CardType::Giant:
             return glm::vec3(255 / 255.0f, 146 / 255.0f, 72 / 255.0f);
     }
-    return glm::vec3(1, 0, 1); // magenta: only reached for a type without a case
+    return glm::vec3(1, 0, 1);
 }
 
 static std::string getSymbolName(CardType type)
@@ -77,7 +77,7 @@ std::string Scene::getMeshName(CardType type) const
     case CardType::Giant:
         return "card_Giant";
     }
-    return "cardBody";
+    return "card_Knight";
 }
 
 void Scene::renderCardBack(float x, float y, float w, float h)
@@ -109,9 +109,9 @@ void Scene::renderCard(const Card& card, float x, float y, float w, float h)
         base * transform2D::Translate(0, h * 0.1f) * transform2D::Scale(s, s));
 
     if (card.getType() == CardType::Hero)
-        return; // the hero shows its HP as a bar, see renderHero
+        return;
 
-    float u = h / 12.0f;   // one stat unit
+    float u = h / 12.0f; // one stat unit
     float size = u * 0.8f;
 
     // HP and ATK: two rows at the bottom of the card (hearts below, swords above)
@@ -194,6 +194,16 @@ void Scene::OnMouseBtnPress(int mouseX, int mouseY, int button, int mods)
         return;
 
     glm::vec2 m(mouseX, window->GetResolution().y - mouseY);   // window y goes down, ours goes up
+
+    if (glm::distance(m, glm::vec2(buttonX, buttonY)) <= buttonRadius)
+    {
+        if (game.isPlayerTurn())
+            endPlayerTurn();
+        return;
+    }
+    if (!game.isPlayerTurn())
+        return;   // no dragging during the opponent's turn
+    
     const std::vector<Card>& cards = game.getPlayer().getHand().getCards();
     for (size_t i = 0; i < cards.size(); i++)
     {
@@ -203,7 +213,7 @@ void Scene::OnMouseBtnPress(int mouseX, int mouseY, int button, int mods)
             dragging = true;
             dragIndex = i;
             dragPos = slot;
-            dragOffset = slot - m;   // keep the grab point under the cursor
+            dragOffset = slot - m; // keep the grab point under the cursor
             return;
         }
     }
@@ -285,51 +295,14 @@ void Scene::Init()
 
     glm::vec3 corner = glm::vec3(0, 0, 0);
 
-    glm::vec3 center = glm::vec3(0, 0, 0);
-    float radius = 20;
-
-    // TODO(student): Compute coordinates of a square's center, and store
-    // then in the `cx` and `cy` class variables (see the header). Use
-    // `corner` and `squareSide`. These two class variables will be used
-    // in the `Update()` function. Think about it, why do you need them?
-    cx = corner.x + squareSide / 2;
-    cy = corner.y + squareSide / 2;
-    translateDir = 1;
-    scaleDir = 1;
-
-    // Initialize tx and ty (the translation steps)
-    translateX = 0;
-    translateY = 0;
-
-    // Initialize sx and sy (the scale factors)
-    scaleX = 1;
-    scaleY = 1;
-
-    // Initialize angularStep
-    angularStep = 0;
-
     Mesh* opponentTable = meshes::CreateRectangle("opponentTable", corner, tableWidth, tableHeight, glm::vec3(241 / 255.0f, 222 / 255.0f, 201 / 255.0f), true);
     AddMeshToList(opponentTable);
 
     Mesh* playerTable = meshes::CreateRectangle("playerTable", corner, tableWidth, tableHeight, glm::vec3(241 / 255.0f, 222 / 255.0f, 201 / 255.0f), true);
     AddMeshToList(playerTable);
 
-    // Mesh* heroCard = meshes::CreateRectangle("heroCard", glm::vec3(-0.5f, -0.5f, 0), 1, 1, glm::vec3(1,0,0), true); // where the bottom left corner starts --> now middle is going to be in (0, 0)
-    // AddMeshToList(heroCard);
-    // //cards.push_back(Card(CardType::Hero, resolution.x / 2.0f, resolution.y / 2.0f, cardWidth, cardHeight, 5, 3, 2)); // x, y, width, height, hp, atk, manaCost
-
-
-    // Mesh* cardBody = meshes::CreateRectangle("cardBody", glm::vec3(-0.5f, -0.5f, 0), 1, 1, glm::vec3(1,0,1), true); // where the bottom left corner starts --> now middle is going to be in (0, 0)
-    // AddMeshToList(cardBody);
-    // cards.push_back(Card(CardType::Knight, resolution.x / 2.0f, resolution.y / 2.0f, cardWidth, cardHeight, 5, 3, 2)); // x, y, width, height, hp, atk, manaCost
-    // cards.push_back(Card(CardType::Hero, resolution.x / 3.0f, resolution.y / 4.0f, heroCardWidth, heroCardHeight, 5, 3, 2)); // x, y, width, height, hp, atk, manaCost
-
-
     Mesh* playerManaBkg = meshes::CreateRectangle("playerManaBkg", corner, 300, 50, glm::vec3(241 / 255.0f, 222 / 255.0f, 201 / 255.0f), true);
     AddMeshToList(playerManaBkg);
-
-    // Mesh* manaPoints = meshes::CreateDiamond("manaPoints", corner, manaPointWidth, manaPonintHeight, glm::vec3(155 / 255.0f, 230 / 255.0f, 243/ 255.0f), true);
-    // AddMeshToList(manaPoints);
 
     glm::vec3 white(1, 1, 1);
     glm::vec3 c(-0.5f, -0.5f, 0);
@@ -337,11 +310,11 @@ void Scene::Init()
     AddMeshToList(meshes::CreateRectangle("cardBack", c, 1, 1, glm::vec3(166 / 255.0f, 123 / 255.0f, 96 / 255.0f), true));
     AddMeshToList(meshes::CreateRectangle("cardBackLine", c, 1, 1, glm::vec3(110 / 255.0f, 78 / 255.0f, 58 / 255.0f), true));
 
-    // one symbol per type
-     // symbol color = the card's color, blended 60% toward white
+
+    // one symbol per type; its color is the card s color, blended 60% toward white
     auto light = [this](CardType t) {
-        glm::vec3 col = getCardColor(t);
-        return col + (glm::vec3(1) - col) * 0.6f;
+        glm::vec3 color = getCardColor(t);
+        return color + (glm::vec3(1) - color) * 0.6f;
     };
 
     AddMeshToList(meshes::CreateSquare("sym_Knight", c, 1, light(CardType::Knight), true));
@@ -360,6 +333,14 @@ void Scene::Init()
     AddMeshToList(meshes::CreateDiamond("mana_white", glm::vec3(0, 0, 0), 1, 1, white, true));
     AddMeshToList(meshes::CreateDiamond("mana_black", glm::vec3(0, 0, 0), 1, 1, glm::vec3(204 / 255.0f, 231 / 255.0f, 241 / 255.0f), true));
 
+    // end-turn button: black circle with a smaller red (or gray) circle on top; radius 0.5 = 1 unit wide
+    AddMeshToList(meshes::CreateCircle("btnOuter", glm::vec3(0, 0, 0), 0.5f, glm::vec3(0, 0, 0), true));
+    AddMeshToList(meshes::CreateCircle("btnRed", glm::vec3(0, 0, 0), 0.5f, glm::vec3(220 / 255.0f, 50 / 255.0f, 50 / 255.0f), true));
+    AddMeshToList(meshes::CreateCircle("btnGray", glm::vec3(0, 0, 0), 0.5f, glm::vec3(150 / 255.0f, 150 / 255.0f, 150 / 255.0f), true));
+    // timer bar: corner at (0, 0) so the fill shrinks from the right
+    AddMeshToList(meshes::CreateRectangle("timerBg", glm::vec3(0, 0, 0), 1, 1, glm::vec3(200 / 255.0f, 185 / 255.0f, 165 / 255.0f), true));
+    AddMeshToList(meshes::CreateRectangle("timerFill", glm::vec3(0, 0, 0), 1, 1, glm::vec3(240 / 255.0f, 190 / 255.0f, 70 / 255.0f), true));
+
     const CardType allTypes[] = { CardType::Hero, CardType::Knight, CardType::SpecialKnight,
                                 CardType::Witch, CardType::Ghost, CardType::Giant };
     for (CardType type : allTypes)
@@ -368,39 +349,6 @@ void Scene::Init()
         AddMeshToList(body);
     }
 
-    // Mesh* diamond = meshes::CreateDiamond("diamond", corner, diamondWidth, diamondHeight, glm::vec3(1, 0, 0), true);
-    // AddMeshToList(diamond);
-
-
-    // Mesh* square = meshes::CreateSquare("square", corner, squareSide, glm::vec3(1, 0, 0), true);
-    // AddMeshToList(square);
-
-    // Mesh* rectangle = meshes::CreateRectangle("rectangle", corner, rectangleWidth, rectangleHeight, glm::vec3(131 / 255.0f, 178 / 255.0f, 188 / 255.0f), true);
-
-
-    // Mesh* bigCircle = meshes::CreateCircle("bigCircle", center, 1, glm::vec3(46 / 255.0f, 15 / 255.0f, 17 / 255.0f), true);
-    // AddMeshToList(bigCircle);
-
-    // Mesh* smallCircle = meshes::CreateCircle("smallCircle", center, 1, glm::vec3(214 / 255.0f, 0 / 255.0f, 0 / 255.0f), true);
-    // AddMeshToList(smallCircle);
-
-
-    // AddMeshToList(rectangle);
-
-    // Mesh* circle = meshes::CreateCircle("circle", center, radius, glm::vec3(1, 0, 0), true);
-    // AddMeshToList(circle);
-
-    // Mesh* triangle = meshes::CreateTriangle("triangle", corner, triangleSide, glm::vec3(1, 0, 0), true);
-    // AddMeshToList(triangle);
-
-    // Mesh* diamond = meshes::CreateDiamond("diamond", corner, diamondWidth, diamondHeight, glm::vec3(1, 0, 0), true);
-    // AddMeshToList(diamond);
-
-    // Mesh* heart = meshes::CreateHeart("heart", corner, heartSize, glm::vec3(1, 0, 0), true);
-    // AddMeshToList(heart);
-
-    // Mesh* sword = meshes::CreateSword("sword", corner, baseWidth, baseHeight, edgeWidth, edgeHeight, tip, glm::vec3(1, 0, 0), true);
-    // AddMeshToList(sword);
 }
 
 
@@ -425,15 +373,23 @@ void Scene::FrameStart()
     playerTableBottomY = (resolution.y - blockHeight) / 2.0f;
     opponentTableBottomY = playerTableBottomY + tableHeight + gapBetweenTables;
 
+    manaBottomCornerX = tableX;
+    manaBottomCornerY = playerTableBottomY - 100;
+
     heroX = manaBottomCornerX + 300 + 10 + heroCardWidth / 2;
     handLeft = heroX + heroCardWidth / 2 + 30;
     handRight = resolution.x - 10.0f;
     handY = cardHeight / 2 + 10;
 
-    manaBottomCornerX = tableX;
-    manaBottomCornerY = playerTableBottomY - 100;
+    buttonX = tableX / 2;                                               // left of the tables
+    buttonY = playerTableBottomY + tableHeight + gapBetweenTables / 2;  // level with the gap between them
 }
 
+void Scene::endPlayerTurn()
+{
+    dragging = false;   // a card being dragged goes back to the hand
+    game.endRound();
+}
 
 void Scene::Update(float deltaTimeSeconds)
 {   
@@ -449,6 +405,27 @@ void Scene::Update(float deltaTimeSeconds)
     const Player& o = game.getOpponent();
     glm::ivec2 res = window->GetResolution();
 
+    // turns: the player's turn has a 30 s limit; the opponent's turn ends at once for now
+    if (!game.isGameOver())
+    {
+        if (game.isPlayerTurn())
+        {
+            turnTimeLeft -= deltaTimeSeconds;
+            if (turnTimeLeft <= 0)
+                endPlayerTurn();   // time's up: the button presses itself
+        }
+        else
+        {
+            // opponent's turn: wait a moment, then it plays and hands the turn back
+            opponentDelay += deltaTimeSeconds;
+            if (opponentDelay >= 1.0f)
+            {
+                game.playOpponentTurn();
+                opponentDelay = 0;
+                turnTimeLeft = turnDuration;
+            }
+        }
+    }
     
     renderHero(p.getHero(), heroX, heroCardHeight / 2 + 10);
     renderHero(o.getHero(), heroX, res.y - heroCardHeight / 2 - 10);
@@ -472,6 +449,24 @@ void Scene::Update(float deltaTimeSeconds)
     modelMatrix *= transform2D::Translate(manaBottomCornerX, manaBottomCornerY);
     RenderMesh2D(meshes["playerManaBkg"], shaders["VertexColor"], modelMatrix);
     renderMana(p.getMana());
+
+    // timer bar: from just after the button to the end of the tables, shrinking with the time left
+    float barW = 2 * buttonRadius + 12;
+    float barH = 8;
+    float barLeft = buttonX - barW / 2;
+    float barY = buttonY - buttonRadius - 6 - barH;
+
+    RenderMesh2D(meshes["timerBg"], shaders["VertexColor"],
+        transform2D::Translate(barLeft, barY) * transform2D::Scale(barW, barH));
+    if (game.isPlayerTurn())
+        RenderMesh2D(meshes["timerFill"], shaders["VertexColor"],
+            transform2D::Translate(barLeft, barY) * transform2D::Scale(barW * turnTimeLeft / turnDuration, barH));
+
+    // end-turn button: black circle, red on your turn, gray otherwise
+    RenderMesh2D(meshes["btnOuter"], shaders["VertexColor"],
+        transform2D::Translate(buttonX, buttonY) * transform2D::Scale(2 * buttonRadius, 2 * buttonRadius));
+    RenderMesh2D(meshes[game.isPlayerTurn() ? "btnRed" : "btnGray"], shaders["VertexColor"],
+        transform2D::Translate(buttonX, buttonY) * transform2D::Scale(1.3f * buttonRadius, 1.3f * buttonRadius));
 
     // card sliding back to the hand
     if (returning)

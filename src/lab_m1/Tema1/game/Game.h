@@ -2,17 +2,20 @@
 
 #pragma once
 #include "Player/Player.h"
-#include "Player/Mana.h"
 
 class Game{
 public:
     Game();
-    //void playGame(Player player, Player opponent);
     const Player& getPlayer() const;
     const Player& getOpponent() const;
+    bool isPlayerTurn() const;
     bool playCard(size_t index);
+    void playOpponentTurn();
+    void endRound();
+    bool isGameOver();
 
 private:
     Player player, opponent;
+    bool isPlayerRound = true; // false -> opponent's turn
 };
 
