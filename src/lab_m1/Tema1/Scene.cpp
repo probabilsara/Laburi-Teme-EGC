@@ -339,7 +339,7 @@ void Scene::renderArrow(glm::vec2 from, glm::vec2 to)
 {
     glm::vec2 d = to - from;
     float len = glm::length(d);
-    float headL = 24, headW = 26, thickness = 8;
+    float headL = 18, headW = 18, thickness = 4;
     if (len <= headL)
         return; // too short to draw
 
@@ -486,9 +486,9 @@ void Scene::Init()
         AddMeshToList(meshes::CreateRectangle("sym_Giant" + a.suffix, glm::vec3(-0.5f, -0.3f, 0), 1, 0.6f, a.color, true));
     }
 
-    glm::vec3 gold(250 / 255.0f, 200 / 255.0f, 60 / 255.0f);
-    AddMeshToList(meshes::CreateRectangle("arrowShaft", glm::vec3(0, -0.5f, 0), 1, 1, gold, true));
-    AddMeshToList(meshes::CreateTriangle("arrowHead", glm::vec3(-0.5f, 0, 0), 1, gold, true));
+    glm::vec3 brown(110 / 255.0f, 78 / 255.0f, 58 / 255.0f);
+    AddMeshToList(meshes::CreateRectangle("arrowShaft", glm::vec3(0, -0.5f, 0), 1, 1, brown, true));
+    AddMeshToList(meshes::CreateTriangle("arrowHead", glm::vec3(-0.5f, 0, 0), 1, brown, true));
 
     // game-over screen
     AddMeshToList(meshes::CreateRectangle("screenWin", c, 1, 1, glm::vec3(90 / 255.0f, 180 / 255.0f, 90 / 255.0f), true));
