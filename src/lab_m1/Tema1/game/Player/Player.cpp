@@ -1,13 +1,11 @@
 #include "Player.h"
 #include <algorithm>
-#include <chrono>
 #include <random>
 
 Player::Player()
     : hero(CardType::Hero){
         initDeck();
         initHand();
-       // initMana();
 }
 
 void Player::initDeck(){
@@ -19,9 +17,25 @@ void Player::initDeck(){
     for(int i = 0; i < 5; i++){ deck.push_back(CardType::Ghost);}
     for(int i = 0; i < 3; i++){ deck.push_back(CardType::Giant);}
 
-    unsigned seed = std::chrono::system_clock::now().time_since_epoch().count(); // wtf may need to change
-    std::shuffle(deck.begin(), deck.end(), std::default_random_engine(seed));
-    // std::shuffle(deck.begin(), deck.end());
+    std::random_device rd; // random seed
+    std::mt19937 rng(rd()); // random number generator, seeded with it (so we have a different deck every run)
+
+    const SpecialAbility abilities[] = { SpecialAbility::LifeSteal, 
+                                        SpecialAbility::Charge,
+                                        SpecialAbility::Tank, 
+                                        SpecialAbility::Silence };
+    bool hasSpecial[6] = {false};
+
+    for(Card& card : deck){
+        int t = (int)card.getType();
+
+        if(!hasSpecial[t]){
+            card.setAbility(abilities[rng() % 4]);
+            hasSpecial[t] = true;
+        }
+    }
+
+    std::shuffle(deck.begin(), deck.end(), rng);
 }
 
 void Player::initHand(){
@@ -61,6 +75,8 @@ const Mana& Player::getMana() const{
 void Player::startTurn(){
     mana.addMana();
     drawCard();
+    for(Card& card : board)
+        card.setCanAttack(true);
 }
 
 bool Player::playCard(size_t index){
@@ -70,9 +86,62 @@ bool Player::playCard(size_t index){
     if(mana.canSpend(currentCard.getManaCost())){
         mana.spend(currentCard.getManaCost());
         hand.removeCard(index, currentCard);
+
+        if(currentCard.getAbility() == SpecialAbility::Charge)
+            currentCard.setCanAttack(true);
+        
         board.push_back(currentCard);
         return true;
     }
 
     return false;
+}
+
+void Player::damageHero(int damage){
+    hero.takeDamage(damage);
+}
+
+void Player::damageBoardCard(size_t index, int damage){
+    if(index < board.size())
+        board[index].takeDamage(damage);
+}
+
+void Player::setAttacked(size_t index){
+    if(index < board.size())
+        board[index].setCanAttack(false);
+}
+
+void Player::healHero(int value){
+    hero.heal(value);
+}
+
+bool Player::hasTank() const{
+    for(const Card& card : board)
+        if(card.getAbility() == SpecialAbility::Tank)
+            return true;
+    return false;
+}
+
+// silence removes only lifesteal and tank
+bool Player::canBeSilenced(size_t index) const{
+    if(index >= board.size())
+        return false;
+    
+    SpecialAbility a = board[index].getAbility();
+    if(a == SpecialAbility::LifeSteal || a == SpecialAbility::Tank)
+        return true;
+    
+    return false;
+}
+
+void Player::silenceBoardCard(size_t index){
+    if(canBeSilenced(index))
+        board[index].setAbility(SpecialAbility::None);
+}
+
+void Player::removeDestroyedCards(){
+    // from the end to the start, so erasing a card doesn't shift the ones not checked yet
+    for(int i = (int)board.size() - 1; i >= 0; i--)
+        if(board[i].isDestroyed())
+            board.erase(board.begin() + i);
 }

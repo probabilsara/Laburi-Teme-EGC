@@ -45,14 +45,38 @@ static std::string getSymbolName(CardType type)
 {
     switch (type)
     {
-    case CardType::Hero:          return "sym_Hero";
-    case CardType::Knight:        return "sym_Knight";
-    case CardType::SpecialKnight: return "sym_SpecialKnight";
-    case CardType::Witch:         return "sym_Witch";
-    case CardType::Ghost:         return "sym_Ghost";
-    case CardType::Giant:         return "sym_Giant";
+        case CardType::Hero: 
+            return "sym_Hero";
+        case CardType::Knight:
+            return "sym_Knight";
+        case CardType::SpecialKnight:
+            return "sym_SpecialKnight";
+        case CardType::Witch:
+            return "sym_Witch";
+        case CardType::Ghost:
+            return "sym_Ghost";
+        case CardType::Giant: 
+            return "sym_Giant";
     }
     return "sym_Knight";
+}
+
+// special cards use their own symbol meshes, e.g. "sym_Knight" + "_Tank"
+static std::string getAbilitySuffix(SpecialAbility ability)
+{
+    switch (ability)
+    {
+    case SpecialAbility::LifeSteal: 
+        return "_LifeSteal";
+    case SpecialAbility::Charge:
+        return "_Charge";
+    case SpecialAbility::Tank:
+        return "_Tank";
+    case SpecialAbility::Silence:
+        return "_Silence";
+    default:
+        return "";
+    }
 }
 
 std::string Scene::getMeshName(CardType type) const
@@ -95,17 +119,26 @@ void Scene::renderCardBack(float x, float y, float w, float h)
         base * transform2D::Rotate(-angle) * transform2D::Scale(diag, thickness));
 }
 
-void Scene::renderCard(const Card& card, float x, float y, float w, float h)
+// everything is drawn relative to `base`, so the whole card (outline included) scales and shakes together
+void Scene::renderCard(const Card& card, float x, float y, float w, float h, float scale, const char* outline, bool gray)
 {
-    glm::mat3 base = transform2D::Translate(x, y);
+    glm::mat3 base = transform2D::Translate(x, y) * transform2D::Rotate(card.getShakeAngle())
+                   * transform2D::Scale(scale, scale);
+
+    if (outline)
+        RenderMesh2D(meshes[outline], shaders["VertexColor"], base * transform2D::Scale(w + 10, h + 10));
+
+    bool special = card.getAbility() != SpecialAbility::None;
+    if (special)
+        RenderMesh2D(meshes["frameSpecial"], shaders["VertexColor"], base * transform2D::Scale(w, h));
 
     // body
-    RenderMesh2D(meshes[getMeshName(card.getType())], shaders["VertexColor"],
-        base * transform2D::Scale(w, h));
+    float frame = special ? 8.0f : 0.0f;
+    RenderMesh2D(meshes[gray ? "card_Gray" : getMeshName(card.getType())], shaders["VertexColor"],
+        base * transform2D::Scale(w - frame, h - frame));
 
-    // type symbol
     float s = std::min(w, h) * 0.4f;
-    RenderMesh2D(meshes[getSymbolName(card.getType())], shaders["VertexColor"],
+    RenderMesh2D(meshes[getSymbolName(card.getType()) + getAbilitySuffix(card.getAbility())], shaders["VertexColor"],
         base * transform2D::Translate(0, h * 0.1f) * transform2D::Scale(s, s));
 
     if (card.getType() == CardType::Hero)
@@ -114,8 +147,7 @@ void Scene::renderCard(const Card& card, float x, float y, float w, float h)
     float u = h / 12.0f; // one stat unit
     float size = u * 0.8f;
 
-    // HP and ATK: two rows at the bottom of the card (hearts below, swords above)
-    float pitch = (w - 8) / 10.0f;   // room for 10 icons per row
+    float pitch = (w - 8) / 10.0f; // room for 10 icons per row
     float icon = pitch * 0.9f;
     float rowX = -w / 2 + 4 + pitch / 2;
     float hpY = -h / 2 + 4 + pitch / 2;
@@ -131,66 +163,86 @@ void Scene::renderCard(const Card& card, float x, float y, float w, float h)
             base * transform2D::Translate(rowX + i * pitch, atkY) * transform2D::Scale(icon * 1.3f, icon * 1.3f));
 
 
-    for (int i = 0; i < card.getManaCost(); i++)  // mana cost: top row
+    for (int i = 0; i < card.getManaCost(); i++)
         RenderMesh2D(meshes["mana_blue"], shaders["VertexColor"],
             base * transform2D::Translate(-w / 2 + 2 * u + i * u * 1.5f, h / 2 - u) * transform2D::Scale(size, size));
 }
 
-void Scene::renderHand(const Hand& hand, float y, bool faceUp, float left, float right, int skipIndex)
+
+void Scene::animateRow(const std::vector<Card>& cards, float centerX, float y, float dt, int skipIndex)
 {
-    const std::vector<Card>& cards = hand.getCards();
-    int n = (int)cards.size();
-    if (n == 0)
-        return;
-
+    float n = (float)cards.size();
     float totalW = n * cardWidth + (n - 1) * handGap;
-    float x = (left + right) / 2.0f - totalW / 2.0f + cardWidth / 2.0f;
+    float firstX = centerX - totalW / 2 + cardWidth / 2;
+    float t = std::min(1.0f, std::min(dt, 0.05f) * 10.0f);   // dt capped so a slow frame doesn't teleport cards
 
-    for (int i = 0; i < n; i++)
+    for (size_t i = 0; i < cards.size(); i++)
     {
-        if (i != skipIndex)   // the dragged card is drawn separately, on top
+        const Card& card = cards[i];
+        card.updateShake(dt);
+        float slotX = firstX + i * (cardWidth + handGap);
+        if (!card.isPlaced()) // new card appears in its slot, no animation
+            card.setPosition(slotX, y);
+        if ((int)i == skipIndex)
+            continue; // the dragged card follows the mouse instead
+
+        card.setPosition(card.getX() + (slotX - card.getX()) * t,
+                        card.getY() + (y - card.getY()) * t);
+    }
+}
+
+static glm::vec2 posOf(const Card& card)
+{
+    return glm::vec2(card.getX(), card.getY());
+}
+
+
+void Scene::renderRow(const std::vector<Card>& cards, bool faceUp, int skipIndex, bool isMyBoard)
+{
+    for (size_t i = 0; i < cards.size(); i++)
+    {
+        if ((int)i == skipIndex)
+            continue;// dragged card drawn last
+        
+        const Card& card = cards[i];
+        if (!faceUp)
         {
-            if (faceUp)
-                renderCard(cards[i], x, y, cardWidth, cardHeight);
-            else
-                renderCardBack(x, y, cardWidth, cardHeight);
+            renderCardBack(card.getX(), card.getY(), cardWidth, cardHeight);
+            continue;
         }
-        x += cardWidth + handGap;
-    }
-}
-void Scene::renderBoard(const std::vector<Card>& board, float y)
-{
-    if (board.empty())
-        return;
-    float n = (float)board.size();
-    float totalW = n * cardWidth + (n - 1) * handGap;
-    float x = tableX + tableWidth / 2 - totalW / 2 + cardWidth / 2;
-    for (const Card& card : board)
-    {
-        renderCard(card, x, y, cardWidth, cardHeight);
-        x += cardWidth + handGap;
+
+        bool selected = isMyBoard && (int)i == selectedAttacker;
+        bool usedUp = isMyBoard && !(game.isPlayerTurn() && card.canAttack());
+        float scale = 1;
+        if (selected)
+            scale = selectedScale;
+        else if (!usedUp && cardContains(posOf(card), cardWidth, cardHeight, mousePos))
+            scale = hoverScale;
+
+        const char* outline = nullptr;
+        SpecialAbility a = card.getAbility();
+        if (game.isChoosingSilenceTarget())
+        {
+            if (a == SpecialAbility::LifeSteal || a == SpecialAbility::Tank)
+                outline = "outlineSilence";
+        }
+        else if (selected)
+            outline = "outlineSelected";
+
+        bool gray = isMyBoard && game.isPlayerTurn() && !card.canAttack();
+        renderCard(card, card.getX(), card.getY(), cardWidth, cardHeight, scale, outline, gray);
     }
 }
 
-// center of the hand slot at `index` when the hand has `count` cards (same math as renderHand)
-glm::vec2 Scene::handSlot(size_t index, size_t count) const
-{
-    float n = (float)count;
-    float totalW = n * cardWidth + (n - 1) * handGap;
-    float x = (handLeft + handRight) / 2.0f - totalW / 2.0f + cardWidth / 2.0f + index * (cardWidth + handGap);
-    return glm::vec2(x, handY);
-}
-
-// x_min <= x <= x_max and y_min <= y <= y_max
 bool Scene::cardContains(glm::vec2 c, float w, float h, glm::vec2 p) const
 {
-    return c.x - w / 2 <= p.x && p.x <= c.x + w / 2 &&
-            c.y - h / 2 <= p.y && p.y <= c.y + h / 2;
+    return c.x - w / 2 <= p.x && p.x <= c.x + w / 2 && //x_min <= x <= x_max
+            c.y - h / 2 <= p.y && p.y <= c.y + h / 2; //y_min <= y <= y_max
 }
 
 void Scene::OnMouseBtnPress(int mouseX, int mouseY, int button, int mods)
 {
-    if (!IS_BIT_SET(button, GLFW_MOUSE_BUTTON_LEFT) || dragging || returning)
+    if (!IS_BIT_SET(button, GLFW_MOUSE_BUTTON_LEFT) || dragging || game.isGameOver())
         return;
 
     glm::vec2 m(mouseX, window->GetResolution().y - mouseY);   // window y goes down, ours goes up
@@ -202,18 +254,59 @@ void Scene::OnMouseBtnPress(int mouseX, int mouseY, int button, int mods)
         return;
     }
     if (!game.isPlayerTurn())
-        return;   // no dragging during the opponent's turn
+        return; // no dragging during the opponent's turn
     
-    const std::vector<Card>& cards = game.getPlayer().getHand().getCards();
-    for (size_t i = 0; i < cards.size(); i++)
+    const std::vector<Card>& myBoard = game.getPlayer().getBoard();
+    const std::vector<Card>& theirBoard = game.getOpponent().getBoard();
+
+    // silence
+    if (game.isChoosingSilenceTarget())
     {
-        glm::vec2 slot = handSlot(i, cards.size());
-        if (cardContains(slot, cardWidth, cardHeight, m))
+        for (size_t i = 0; i < theirBoard.size(); i++)
+            if (cardContains(posOf(theirBoard[i]), cardWidth, cardHeight, m) && game.silence(true, i))
+                return;
+        for (size_t i = 0; i < myBoard.size(); i++)
+            if (cardContains(posOf(myBoard[i]), cardWidth, cardHeight, m) && game.silence(false, i))
+                return;
+        game.cancelSilence();
+        return;
+    }
+
+    // pick the target
+    if (selectedAttacker != -1)
+    {
+        for (size_t i = 0; i < theirBoard.size(); i++)
+            if (cardContains(posOf(theirBoard[i]), cardWidth, cardHeight, m))
+            {
+                game.attack(selectedAttacker, (int)i);
+                selectedAttacker = -1;
+                return;
+            }
+        if (cardContains(glm::vec2(heroX, opponentHeroY), heroCardWidth, heroCardHeight, m))
+            game.attack(selectedAttacker, Game::HERO_TARGET);
+        selectedAttacker = -1; // any other click cancels the selection
+        return;
+    }
+
+    // first click -- pick a card that does the attack
+    for (size_t i = 0; i < myBoard.size(); i++)
+        if (cardContains(posOf(myBoard[i]), cardWidth, cardHeight, m))
+        {
+            if (myBoard[i].canAttack())
+                selectedAttacker = (int)i;
+            return;
+        }
+
+    const std::vector<Card>& cards = game.getPlayer().getHand().getCards();
+    for (int i = (int)cards.size() - 1; i >= 0; i--)
+    {
+        glm::vec2 pos = posOf(cards[i]);
+        if (cardContains(pos, cardWidth, cardHeight, m))
         {
             dragging = true;
             dragIndex = i;
-            dragPos = slot;
-            dragOffset = slot - m; // keep the grab point under the cursor
+            dragPos = pos;
+            dragOffset = pos - m; // keep the grab point under the cursor
             return;
         }
     }
@@ -221,8 +314,9 @@ void Scene::OnMouseBtnPress(int mouseX, int mouseY, int button, int mods)
 
 void Scene::OnMouseMove(int mouseX, int mouseY, int deltaX, int deltaY)
 {
+    mousePos = glm::vec2(mouseX, window->GetResolution().y - mouseY);
     if (dragging)
-        dragPos = glm::vec2(mouseX, window->GetResolution().y - mouseY) + dragOffset;
+        dragPos = mousePos + dragOffset;
 }
 
 void Scene::OnMouseBtnRelease(int mouseX, int mouseY, int button, int mods)
@@ -230,53 +324,76 @@ void Scene::OnMouseBtnRelease(int mouseX, int mouseY, int button, int mods)
     if (!IS_BIT_SET(button, GLFW_MOUSE_BUTTON_LEFT) || !dragging)
         return;
     dragging = false;
+    game.getPlayer().getHand().getCards()[dragIndex].setPosition(dragPos.x, dragPos.y);
 
     glm::vec2 m(mouseX, window->GetResolution().y - mouseY);
     bool overMyTable = tableX <= m.x && m.x <= tableX + tableWidth &&
                     playerTableBottomY <= m.y && m.y <= playerTableBottomY + tableHeight;
 
-    if (overMyTable && game.playCard(dragIndex))
-        return;   // valid: the card is on the board now
+    if (overMyTable)
+        game.playCard(dragIndex);
+}
 
-    // invalid: slide back to its slot
-    returning = true;
-    returnIndex = dragIndex;
-    returnPos = dragPos;
+// shaft: thin rectangle rotated toward the mouse; head: triangle at the end, rotated the same way
+void Scene::renderArrow(glm::vec2 from, glm::vec2 to)
+{
+    glm::vec2 d = to - from;
+    float len = glm::length(d);
+    float headL = 24, headW = 26, thickness = 8;
+    if (len <= headL)
+        return; // too short to draw
+
+    float angle = std::atan2(d.y, d.x);
+    glm::vec2 headBase = from + d / len * (len - headL);
+
+    RenderMesh2D(meshes["arrowShaft"], shaders["VertexColor"],
+        transform2D::Translate(from.x, from.y) * transform2D::Rotate(angle) * transform2D::Scale(len - headL, thickness));
+    RenderMesh2D(meshes["arrowHead"], shaders["VertexColor"],
+        transform2D::Translate(headBase.x, headBase.y) * transform2D::Rotate(angle - glm::radians(90.0f))
+        * transform2D::Scale(headW, headL * 1.3f));
 }
 
 void Scene::renderDeck(size_t count, float x, float y)
 {
-    size_t layers = std::min<size_t>(count, 5);   // a stack of up to 5 offset cards
-    for (size_t i = 0; i < layers; i++)
-        renderCardBack(x + i * 3, y + i * 3, cardWidth, cardHeight);
+    if (count > 0)
+        renderCardBack(x, y, cardWidth, cardHeight);
 }
 
 void Scene::renderHero(const Card& hero, float x, float y)
 {
     renderCard(hero, x, y, heroCardWidth, heroCardHeight);
 
-    // HP: one heart per point, 10 per row, filling from the bottom row up
+    // HP: one heart per point, 10 per row, filling from the bottom row up (relative to the card, so they shake with it)
+    glm::mat3 base = transform2D::Translate(x, y) * transform2D::Rotate(hero.getShakeAngle());
     float pitch = (heroCardWidth - 8) / 10.0f;
     float icon = pitch * 0.9f;
-    float startX = x - heroCardWidth / 2 + 4 + pitch / 2;
-    float startY = y - heroCardHeight / 2 + 4 + pitch / 2;
+    float startX = -heroCardWidth / 2 + 4 + pitch / 2;
+    float startY = -heroCardHeight / 2 + 4 + pitch / 2;
     for (int i = 0; i < hero.getHp(); i++)
     {
         int row = i / 10, col = i % 10;
         RenderMesh2D(meshes["stat_hp"], shaders["VertexColor"],
-            transform2D::Translate(startX + col * pitch, startY + row * pitch)
+            base * transform2D::Translate(startX + col * pitch, startY + row * pitch)
             * transform2D::Scale(icon, icon) * transform2D::Rotate(glm::radians(90.0f)));
     }
 }
 
 void Scene::renderMana(const Mana& mana)
 {
+    float step = 24;
+    float barY = buttonY - buttonRadius - 6 - 8;    
+    float topY = barY - 25; 
+    float colH = (Mana::maxMana - 1) * step + 26 + 12;
+
+    RenderMesh2D(meshes["manaColumnBg"], shaders["VertexColor"],
+        transform2D::Translate(buttonX, topY - (Mana::maxMana - 1) * step / 2) * transform2D::Scale(34, colH));
+
     for (int i = 0; i < Mana::maxMana; i++)
     {
         std::string name = i < mana.getCurrent() ? "mana_blue"
-                         : i < mana.getCapacity() ? "mana_white" : "mana_black";
+                        : i < mana.getCapacity() ? "mana_white" : "mana_black";
         RenderMesh2D(meshes[name], shaders["VertexColor"],
-            transform2D::Translate(manaBottomCornerX + 20 + i * 29, manaBottomCornerY + 25) * transform2D::Scale(22, 32));
+            transform2D::Translate(buttonX, topY - i * step) * transform2D::Scale(18, 26));
     }
 }
 
@@ -301,8 +418,7 @@ void Scene::Init()
     Mesh* playerTable = meshes::CreateRectangle("playerTable", corner, tableWidth, tableHeight, glm::vec3(241 / 255.0f, 222 / 255.0f, 201 / 255.0f), true);
     AddMeshToList(playerTable);
 
-    Mesh* playerManaBkg = meshes::CreateRectangle("playerManaBkg", corner, 300, 50, glm::vec3(241 / 255.0f, 222 / 255.0f, 201 / 255.0f), true);
-    AddMeshToList(playerManaBkg);
+    AddMeshToList(meshes::CreateRectangle("manaColumnBg", glm::vec3(-0.5f, -0.5f, 0), 1, 1, glm::vec3(241 / 255.0f, 222 / 255.0f, 201 / 255.0f), true));
 
     glm::vec3 white(1, 1, 1);
     glm::vec3 c(-0.5f, -0.5f, 0);
@@ -324,20 +440,16 @@ void Scene::Init()
     AddMeshToList(meshes::CreateRectangle("sym_Giant", glm::vec3(-0.5f, -0.3f, 0), 1, 0.6f, light(CardType::Giant), true));
     AddMeshToList(meshes::CreateCircle("sym_Hero", glm::vec3(0, 0, 0), 0.5f, light(CardType::Hero), true));
 
-    // heart: size 0.385 makes it 1 unit wide; the 0.337 shift centers it after it's rotated upright when drawn
     AddMeshToList(meshes::CreateHeart("stat_hp", glm::vec3(0.337f, 0, 0), 0.385f, glm::vec3(238 / 255.0f, 105 / 255.0f, 105 / 255.0f), true));
-    // sword: guard 0.6 wide, blade 0.2 wide and 0.7 tall, tip 0.3 -> 1 unit tall, centered on (0, 0)
     AddMeshToList(meshes::CreateSword("stat_atk", glm::vec3(-0.1f, -0.5f, 0), 0.6f, 0.12f, 0.2f, 0.7f, 0.3f, glm::vec3(48 / 255.0f, 48 / 255.0f, 48 / 255.0f), true));
 
     AddMeshToList(meshes::CreateDiamond("mana_blue", glm::vec3(0, 0, 0), 1, 1, glm::vec3(102 / 255.0f, 223 / 255.0f, 254 / 255.0f), true));
     AddMeshToList(meshes::CreateDiamond("mana_white", glm::vec3(0, 0, 0), 1, 1, white, true));
     AddMeshToList(meshes::CreateDiamond("mana_black", glm::vec3(0, 0, 0), 1, 1, glm::vec3(204 / 255.0f, 231 / 255.0f, 241 / 255.0f), true));
 
-    // end-turn button: black circle with a smaller red (or gray) circle on top; radius 0.5 = 1 unit wide
     AddMeshToList(meshes::CreateCircle("btnOuter", glm::vec3(0, 0, 0), 0.5f, glm::vec3(0, 0, 0), true));
     AddMeshToList(meshes::CreateCircle("btnRed", glm::vec3(0, 0, 0), 0.5f, glm::vec3(220 / 255.0f, 50 / 255.0f, 50 / 255.0f), true));
     AddMeshToList(meshes::CreateCircle("btnGray", glm::vec3(0, 0, 0), 0.5f, glm::vec3(150 / 255.0f, 150 / 255.0f, 150 / 255.0f), true));
-    // timer bar: corner at (0, 0) so the fill shrinks from the right
     AddMeshToList(meshes::CreateRectangle("timerBg", glm::vec3(0, 0, 0), 1, 1, glm::vec3(200 / 255.0f, 185 / 255.0f, 165 / 255.0f), true));
     AddMeshToList(meshes::CreateRectangle("timerFill", glm::vec3(0, 0, 0), 1, 1, glm::vec3(240 / 255.0f, 190 / 255.0f, 70 / 255.0f), true));
 
@@ -349,6 +461,38 @@ void Scene::Init()
         AddMeshToList(body);
     }
 
+    AddMeshToList(meshes::CreateRectangle("outlineSelected", c, 1, 1, glm::vec3(205 / 255.0f, 185 / 255.0f, 165 / 255.0f), true));
+    AddMeshToList(meshes::CreateRectangle("card_Gray", c, 1, 1, glm::vec3(170 / 255.0f, 170 / 255.0f, 170 / 255.0f), true));
+
+    // Silence target outline + gold frame for special cards
+    AddMeshToList(meshes::CreateRectangle("outlineSilence", c, 1, 1, glm::vec3(80 / 255.0f, 140 / 255.0f, 230 / 255.0f), true));
+    AddMeshToList(meshes::CreateRectangle("frameSpecial", c, 1, 1, glm::vec3(212 / 255.0f, 175 / 255.0f, 55 / 255.0f), true));
+
+    // special cards: the same type symbols, in the ability's color
+    struct AbilityColor { std::string suffix; glm::vec3 color; };
+    const AbilityColor abilityColors[] = {
+        { "_LifeSteal", glm::vec3(119 / 255.0f, 171 / 255.0f, 89 / 255.0f) },
+        { "_Tank", glm::vec3(59 / 255.0f, 59 / 255.0f, 59 / 255.0f) },
+        { "_Charge", glm::vec3(255 / 255.0f, 234 / 255.0f, 97 / 255.0f) },
+        { "_Silence", glm::vec3(113 / 255.0f, 199 / 255.0f, 236 / 255.0f) },
+    };
+
+    for (const AbilityColor& a : abilityColors)
+    {
+        AddMeshToList(meshes::CreateSquare("sym_Knight" + a.suffix, c, 1, a.color, true));
+        AddMeshToList(meshes::CreateDiamond("sym_SpecialKnight" + a.suffix, glm::vec3(0, 0, 0), 1, 1, a.color, true));
+        AddMeshToList(meshes::CreateTriangle("sym_Witch" + a.suffix, c, 1, a.color, true));
+        AddMeshToList(meshes::CreateCircle("sym_Ghost" + a.suffix, glm::vec3(0, 0, 0), 0.5f, a.color, true));
+        AddMeshToList(meshes::CreateRectangle("sym_Giant" + a.suffix, glm::vec3(-0.5f, -0.3f, 0), 1, 0.6f, a.color, true));
+    }
+
+    glm::vec3 gold(250 / 255.0f, 200 / 255.0f, 60 / 255.0f);
+    AddMeshToList(meshes::CreateRectangle("arrowShaft", glm::vec3(0, -0.5f, 0), 1, 1, gold, true));
+    AddMeshToList(meshes::CreateTriangle("arrowHead", glm::vec3(-0.5f, 0, 0), 1, gold, true));
+
+    // game-over screen
+    AddMeshToList(meshes::CreateRectangle("screenWin", c, 1, 1, glm::vec3(90 / 255.0f, 180 / 255.0f, 90 / 255.0f), true));
+    AddMeshToList(meshes::CreateRectangle("screenLose", c, 1, 1, glm::vec3(200 / 255.0f, 60 / 255.0f, 60 / 255.0f), true));
 }
 
 
@@ -373,21 +517,25 @@ void Scene::FrameStart()
     playerTableBottomY = (resolution.y - blockHeight) / 2.0f;
     opponentTableBottomY = playerTableBottomY + tableHeight + gapBetweenTables;
 
-    manaBottomCornerX = tableX;
-    manaBottomCornerY = playerTableBottomY - 100;
-
-    heroX = manaBottomCornerX + 300 + 10 + heroCardWidth / 2;
+    heroX = tableX + heroCardWidth / 2;
     handLeft = heroX + heroCardWidth / 2 + 30;
     handRight = resolution.x - 10.0f;
     handY = cardHeight / 2 + 10;
+    opponentHandY = resolution.y - cardHeight / 2 - 10;
+    playerBoardY = playerTableBottomY + tableHeight / 2;
+    opponentBoardY = opponentTableBottomY + tableHeight / 2;
+    playerHeroY = heroCardHeight / 2 + 10;
+    opponentHeroY = resolution.y - heroCardHeight / 2 - 10;
+    deckX = tableX + tableWidth + cardWidth / 2 + 20;
 
-    buttonX = tableX / 2;                                               // left of the tables
-    buttonY = playerTableBottomY + tableHeight + gapBetweenTables / 2;  // level with the gap between them
+    buttonX = tableX / 2;   
+    buttonY = playerTableBottomY + tableHeight + gapBetweenTables / 2;  
 }
 
 void Scene::endPlayerTurn()
 {
-    dragging = false;   // a card being dragged goes back to the hand
+    dragging = false;   
+    selectedAttacker = -1;  
     game.endRound();
 }
 
@@ -405,18 +553,16 @@ void Scene::Update(float deltaTimeSeconds)
     const Player& o = game.getOpponent();
     glm::ivec2 res = window->GetResolution();
 
-    // turns: the player's turn has a 30 s limit; the opponent's turn ends at once for now
     if (!game.isGameOver())
     {
         if (game.isPlayerTurn())
         {
             turnTimeLeft -= deltaTimeSeconds;
             if (turnTimeLeft <= 0)
-                endPlayerTurn();   // time's up: the button presses itself
+                endPlayerTurn(); 
         }
         else
         {
-            // opponent's turn: wait a moment, then it plays and hands the turn back
             opponentDelay += deltaTimeSeconds;
             if (opponentDelay >= 1.0f)
             {
@@ -427,27 +573,32 @@ void Scene::Update(float deltaTimeSeconds)
         }
     }
     
-    renderHero(p.getHero(), heroX, heroCardHeight / 2 + 10);
-    renderHero(o.getHero(), heroX, res.y - heroCardHeight / 2 - 10);
+    const std::vector<Card>& myHand = p.getHand().getCards();
+    int skip = dragging ? (int)dragIndex : -1;
+    if (dragging)
+        myHand[dragIndex].setPosition(dragPos.x, dragPos.y);
+    float handCenterX = (handLeft + handRight) / 2;
+    float boardCenterX = tableX + tableWidth / 2;
+    animateRow(myHand, handCenterX, handY, deltaTimeSeconds, skip);
+    animateRow(o.getHand().getCards(), handCenterX, opponentHandY, deltaTimeSeconds);
+    animateRow(p.getBoard(), boardCenterX, playerBoardY, deltaTimeSeconds);
+    animateRow(o.getBoard(), boardCenterX, opponentBoardY, deltaTimeSeconds);
 
-    int skip = dragging ? (int)dragIndex : (returning ? (int)returnIndex : -1);
-    renderHand(p.getHand(), handY, true, handLeft, handRight, skip);
-
-    // boards, centered on each table
-    renderBoard(p.getBoard(), playerTableBottomY + tableHeight / 2);
-    renderBoard(o.getBoard(), opponentTableBottomY + tableHeight / 2);
-
-    renderHand(o.getHand(), res.y - cardHeight / 2 - 10, false, handLeft, handRight);
+    p.getHero().updateShake(deltaTimeSeconds);
+    o.getHero().updateShake(deltaTimeSeconds);
+    renderHero(p.getHero(), heroX, playerHeroY);
+    renderHero(o.getHero(), heroX, opponentHeroY);
 
     // decks: right of each table
-    float deckX = tableX + tableWidth + cardWidth / 2 + 20;
-    renderDeck(p.getDeck().size(), deckX, playerTableBottomY + tableHeight / 2);
-    renderDeck(o.getDeck().size(), deckX, opponentTableBottomY + tableHeight / 2);
+    renderDeck(p.getDeck().size(), deckX, playerBoardY);
+    renderDeck(o.getDeck().size(), deckX, opponentBoardY);
+
+    renderRow(p.getBoard(), true, -1, true);
+    renderRow(o.getBoard(), true);
+    renderRow(o.getHand().getCards(), false);
+    renderRow(myHand, true, skip);
 
     // player mana, on the existing bar
-    modelMatrix = glm::mat3(1);
-    modelMatrix *= transform2D::Translate(manaBottomCornerX, manaBottomCornerY);
-    RenderMesh2D(meshes["playerManaBkg"], shaders["VertexColor"], modelMatrix);
     renderMana(p.getMana());
 
     // timer bar: from just after the button to the end of the tables, shrinking with the time left
@@ -462,26 +613,28 @@ void Scene::Update(float deltaTimeSeconds)
         RenderMesh2D(meshes["timerFill"], shaders["VertexColor"],
             transform2D::Translate(barLeft, barY) * transform2D::Scale(barW * turnTimeLeft / turnDuration, barH));
 
-    // end-turn button: black circle, red on your turn, gray otherwise
+    // end-turn button
     RenderMesh2D(meshes["btnOuter"], shaders["VertexColor"],
         transform2D::Translate(buttonX, buttonY) * transform2D::Scale(2 * buttonRadius, 2 * buttonRadius));
     RenderMesh2D(meshes[game.isPlayerTurn() ? "btnRed" : "btnGray"], shaders["VertexColor"],
         transform2D::Translate(buttonX, buttonY) * transform2D::Scale(1.3f * buttonRadius, 1.3f * buttonRadius));
 
-    // card sliding back to the hand
-    if (returning)
-    {
-        const std::vector<Card>& cards = p.getHand().getCards();
-        glm::vec2 target = handSlot(returnIndex, cards.size());
-        returnPos += (target - returnPos) * std::min(1.0f, deltaTimeSeconds * 12.0f);
-        renderCard(cards[returnIndex], returnPos.x, returnPos.y, cardWidth, cardHeight);
-        if (glm::distance(returnPos, target) < 1.0f)
-            returning = false;
-    }
+    // attack arrow from the selected card to the mouse
+    if (selectedAttacker != -1 && selectedAttacker < (int)p.getBoard().size())
+        renderArrow(posOf(p.getBoard()[selectedAttacker]), mousePos);
 
     // dragged card last, so it's on top
     if (dragging)
-        renderCard(p.getHand().getCards()[dragIndex], dragPos.x, dragPos.y, cardWidth, cardHeight);
+        renderCard(myHand[dragIndex], dragPos.x, dragPos.y, cardWidth, cardHeight, selectedScale);
+
+    if (game.isGameOver())
+    {
+        std::string screen = "screenLose";
+        if (p.getHero().getHp() > 0)
+            screen = "screenWin";
+        RenderMesh2D(meshes[screen], shaders["VertexColor"],
+            transform2D::Translate(res.x / 2.0f, res.y / 2.0f) * transform2D::Scale((float)res.x, (float)res.y));
+    }
 }
 
 void Scene::FrameEnd()

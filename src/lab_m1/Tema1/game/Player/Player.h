@@ -23,6 +23,18 @@ public:
     
     void startTurn(); // +1 mana capacity, refill, draw a card
     bool playCard(size_t index);
+
+    void damageHero(int damage);
+    void damageBoardCard(size_t index, int damage);
+    void setAttacked(size_t index);
+    void removeDestroyedCards();
+
+    // special abilities
+    void healHero(int pts); // lifesteal
+    bool hasTank() const;
+    bool canBeSilenced(size_t index) const; // has Lifesteal / Tank
+    void silenceBoardCard(size_t index);
+
 private:
     std::vector<Card> deck;
     std::vector<Card> board;

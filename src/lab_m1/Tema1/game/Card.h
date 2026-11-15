@@ -10,6 +10,7 @@ enum class CardType{
 };
 
 enum class SpecialAbility{
+    None,
     Heal,
     LifeSteal,
     Charge,
@@ -25,17 +26,35 @@ public:
     int getHp() const;
     int getAtk() const; 
     int getManaCost() const;
+    // on-screen position: visual state only (mutable), so the scene can animate cards it reads through const refs
     float getX() const;
     float getY() const;
-    void setPosition(float newX, float newY);
+    void setPosition(float newX, float newY) const;
+    bool isPlaced() const; // false until the scene gives the card its first position (it then spawns at the deck)
+
+    static constexpr float shakeDuration = 0.4f;
+    void startShake() const;
+    void updateShake(float dt) const;
+    float getShakeAngle() const; // radians, 0 when not shaking
 
     void takeDamage(int damagePts);
+    void heal(int pts); //lifesteal
     bool isDestroyed() const;
+
+    bool canAttack() const;
+    void setCanAttack(bool value);
+
+    SpecialAbility getAbility() const;
+    void setAbility(SpecialAbility value); // SpecialAbility::None removes it (Silence)
 
 private:
     void initStats();
 
     CardType type;
-    float x = 0, y = 0; // center of the card
+    mutable float x = 0, y = 0; // center of the card on screen
+    mutable bool placed = false;
+    mutable float shakeTimeLeft = 0;
     int hp = 0, atk = 0, manaCost = 0;
+    bool attackReady = false;
+    SpecialAbility ability = SpecialAbility::None;
 };

@@ -1,4 +1,7 @@
 #include "Card.h"
+#include <algorithm>
+#include <cmath>
+#include "utils/glm_utils.h" // glm::pi, glm::radians (math only, no OpenGL)
 
 Card::Card(CardType type)
     : type(type){
@@ -31,10 +34,46 @@ int Card::getManaCost() const{
 }
 
 // Setters
-void Card::setPosition(float newX, float newY){
+void Card::setPosition(float newX, float newY) const{
     x = newX;
     y = newY;
+    placed = true;
 }
+
+bool Card::isPlaced() const{
+    return placed;
+}
+
+void Card::startShake() const{
+    shakeTimeLeft = shakeDuration;
+}
+
+void Card::updateShake(float dt) const{
+    shakeTimeLeft = std::max(0.0f, shakeTimeLeft - dt);
+}
+
+// oscillates between -5 and +5 degrees, 5 full swings over shakeDuration, ending at 0
+float Card::getShakeAngle() const{
+    if(shakeTimeLeft <= 0)
+        return 0;
+    const float maxAngle = glm::radians(5.0f);
+    const float numSwings = 5;
+    float elapsed = shakeDuration - shakeTimeLeft;
+    return maxAngle * std::sin(elapsed / shakeDuration * numSwings * 2 * glm::pi<float>());
+}
+
+void Card::setCanAttack(bool value){
+    attackReady = value;
+}
+
+SpecialAbility Card::getAbility() const{
+    return ability;
+}
+
+void Card::setAbility(SpecialAbility value){
+    ability = value;
+}
+
 
 // Methods
 void Card::takeDamage(int damagePts){
@@ -43,8 +82,16 @@ void Card::takeDamage(int damagePts){
     else hp -= damagePts;
 }
 
+void Card::heal(int pts){
+    hp += pts;
+}
+
 bool Card::isDestroyed() const{
     return hp <= 0;
+}
+
+bool Card::canAttack() const{
+    return attackReady;
 }
 
 void Card::initStats(){

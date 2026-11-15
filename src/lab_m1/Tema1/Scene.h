@@ -33,38 +33,37 @@ namespace saraScene
 
         Game game;
 
-        float manaBottomCornerX, manaBottomCornerY;
-
     private:
         void FrameStart() override;
         void Update(float deltaTimeSeconds) override;
         void FrameEnd() override;
 
-        void renderCard(const Card& card, float x, float y, float w, float h);
+        void renderCard(const Card& card, float x, float y, float w, float h,
+                        float scale = 1, const char* outline = nullptr, bool gray = false);
+        static constexpr float hoverScale = 1.08f, selectedScale = 1.15f;
         void renderCardBack(float x, float y, float w, float h);
 
-        void renderHand(const Hand& hand, float y, bool faceUp, float left, float right, int skipIndex = -1);
-        void renderBoard(const std::vector<Card>& board, float y);
-        glm::vec2 handSlot(size_t index, size_t count) const;
+        // rows of cards (hands and boards): move every card toward its slot, then draw it where it is
+        void animateRow(const std::vector<Card>& cards, float centerX, float y, float dt, int skipIndex = -1);
+        void renderRow(const std::vector<Card>& cards, bool faceUp, int skipIndex = -1, bool isMyBoard = false);
         bool cardContains(glm::vec2 center, float w, float h, glm::vec2 p) const;
 
         // layout, computed in FrameStart
         float heroX = 0, handLeft = 0, handRight = 0, handY = 0;
+        float opponentHandY = 0, playerBoardY = 0, opponentBoardY = 0;
+        float deckX = 0, playerHeroY = 0, opponentHeroY = 0;
 
-        // drag and drop
+        // drag and drop: the dragged card's position follows the mouse; after release it slides on its own
         bool dragging = false;
         size_t dragIndex = 0;
         glm::vec2 dragPos = glm::vec2(0);
         glm::vec2 dragOffset = glm::vec2(0);
-
-        // card sliding back to the hand after an invalid drop
-        bool returning = false;
-        size_t returnIndex = 0;
-        glm::vec2 returnPos = glm::vec2(0);
+        glm::vec2 mousePos = glm::vec2(0); // in scene coordinates (y up)
 
         void renderDeck(size_t count, float x, float y);
         void renderHero(const Card& hero, float x, float y);
         void renderMana(const Mana& mana);
+        void renderArrow(glm::vec2 from, glm::vec2 to);
 
         // end-turn button and turn timer
         float buttonX = 0, buttonY = 0;
@@ -73,6 +72,8 @@ namespace saraScene
         float turnTimeLeft = turnDuration;
         float opponentDelay = 0;   // pause before the opponent moves, so its turn is visible
         
+        int selectedAttacker = -1;   // index on your board, -1 = none selected
+
         void endPlayerTurn();
     };
 }
