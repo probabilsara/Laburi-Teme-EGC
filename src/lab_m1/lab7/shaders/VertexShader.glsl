@@ -22,18 +22,28 @@ uniform vec3 object_color;
 // Output value to fragment shader
 out vec3 color;
 
+// Set to 1 for Blinn-Phong (vectorul median H), 0 for Phong (vectorul reflectat R)
+#define USE_BLINN 1
+
 
 void main()
 {
-    // TODO(student): Compute world space vectors
+    //TODO(student): Compute world space vectors
+    vec3 world_pos = (Model * vec4(v_position, 1.0)).xyz;
+    vec3 N = normalize(mat3(Model) * v_normal);
+    vec3 L = normalize(light_position - world_pos);
+    vec3 V = normalize(eye_position - world_pos);
+    vec3 H = normalize(L + V);
 
     // TODO(student): Define ambient light component
-    float ambient_light = 0.25;
+    float global_ambient_color = 0.1;
+    float ambient_light = material_kd * global_ambient_color;
 
     // TODO(student): Compute diffuse light component
-    float diffuse_light = 0;
+    float diffuse_light = material_kd * max(dot(N, L), 0.0);
 
     // TODO(student): Compute specular light component
+    vec3 R = reflect (-L, N);
     float specular_light = 0;
 
     // It's important to distinguish between "reflection model" and
@@ -43,13 +53,21 @@ void main()
     // method, which we'll use in the future. Don't mix them up!
     if (diffuse_light > 0)
     {
-
+        specular_light = material_ks * pow(max(dot(V, R), 0.0), float(material_shininess));
     }
 
+    // Attenuation factor
+    float d = distance(light_position, world_pos);
+    // 1/d^2
+    float attenuation_factor = 1.0 / (d * d);
+
     // TODO(student): Compute light
+    float light = ambient_light + attenuation_factor * (diffuse_light + specular_light);
 
     // TODO(student): Send color light output to fragment shader
     color = vec3(1);
+    // Send color light output to fragment shader
+    color = object_color * light;
 
     gl_Position = Projection * View * Model * vec4(v_position, 1.0);
 }

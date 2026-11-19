@@ -1,3 +1,21 @@
+// Componente
+// emisiva - nu tine cont de lumina
+//     emisiva = Ke; # GLSL
+
+
+// ambientala - lumina reflectata de ob din din scena de multe ori
+//     ambientala = Ka * culoareAmbientalaGlobala; # GLSL
+//      Ka - ct de reflexie
+
+// difuza - lumina reflectata de suprafata ob
+//      difuza = Kd * culoareLumina * max (dot(N,L), 0); # GLSL
+
+// speculara - lumina reflectata de supraf ob numai in jurul acestei directii
+//      vec3 R = reflect (-L, N) # GLSL
+
+//      speculara = Ks * culoareLumina * primesteLumina * pow(max(dot(V, R), 0), n) # GLSL
+
+
 #include "lab_m1/lab7/lab7.h"
 
 #include <vector>
@@ -80,7 +98,7 @@ void Lab7::Update(float deltaTimeSeconds)
     {
         glm::mat4 modelMatrix = glm::mat4(1);
         modelMatrix = glm::translate(modelMatrix, glm::vec3(0, 1, 0));
-        RenderSimpleMesh(meshes["sphere"], shaders["LabShader"], modelMatrix);
+        RenderSimpleMesh(meshes["sphere"], shaders["LabShader"], modelMatrix, glm::vec3(0, 0.2f, 0.8f));
     }
 
     {
@@ -103,7 +121,7 @@ void Lab7::Update(float deltaTimeSeconds)
         glm::mat4 modelMatrix = glm::mat4(1);
         modelMatrix = glm::translate(modelMatrix, glm::vec3(0, 0.01f, 0));
         modelMatrix = glm::scale(modelMatrix, glm::vec3(0.25f));
-        RenderSimpleMesh(meshes["plane"], shaders["LabShader"], modelMatrix);
+        RenderSimpleMesh(meshes["plane"], shaders["LabShader"], modelMatrix, glm::vec3(0.4f, 0.1f, 0.5f));
     }
 
     // Render the point light in the scene
@@ -133,10 +151,26 @@ void Lab7::RenderSimpleMesh(Mesh *mesh, Shader *shader, const glm::mat4 & modelM
     // Set shader uniforms for light & material properties
     // TODO(student): Set light position uniform
 
+    int light_position = glGetUniformLocation(shader->program, "light_position");
+    glUniform3f(light_position, lightPosition.x, lightPosition.y, lightPosition.z);
+
     glm::vec3 eyePosition = GetSceneCamera()->m_transform->GetWorldPosition();
     // TODO(student): Set eye position (camera position) uniform
+    int eye_position = glGetUniformLocation(shader->program, "eye_position");
+    glUniform3f(eye_position, eyePosition.x, eyePosition.y, eyePosition.z);
 
     // TODO(student): Set material property uniforms (shininess, kd, ks, object color)
+    int material_shininess = glGetUniformLocation(shader->program, "material_shininess");
+    glUniform1i(material_shininess, materialShininess);
+
+    int material_kd = glGetUniformLocation(shader->program, "material_kd");
+    glUniform1f(material_kd, materialKd);
+
+    int material_ks = glGetUniformLocation(shader->program, "material_ks");
+    glUniform1f(material_ks, materialKs);
+
+    int object_color = glGetUniformLocation(shader->program, "object_color");
+    glUniform3f(object_color, color.r, color.g, color.b);
 
     // Bind model matrix
     GLint loc_model_matrix = glGetUniformLocation(shader->program, "Model");
