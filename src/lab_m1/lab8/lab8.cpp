@@ -55,12 +55,16 @@ void Lab8::Init()
 
     // Light & material properties
     {
-        lightPosition = glm::vec3(0, 1, 1);
-        lightDirection = glm::vec3(0, -1, 0);
+        lightPosition[0] = glm::vec3(0, 1, 1);
+        lightPosition[1] = glm::vec3(0, 1.8f, 1);
+        lightDirection[0] = glm::vec3(0, -1, 0);
+        lightDirection[1] = glm::vec3(0, -1, 0);
         materialShininess = 30;
         materialKd = 0.5;
         materialKs = 0.5;
     }
+
+    isSpotlight = 0;
 }
 
 
@@ -82,7 +86,7 @@ void Lab8::Update(float deltaTimeSeconds)
         glm::mat4 modelMatrix = glm::mat4(1);
         modelMatrix = glm::translate(modelMatrix, glm::vec3(0, 1, 0));
         // TODO(student): Add or change the object colors
-        RenderSimpleMesh(meshes["sphere"], shaders["LabShader"], modelMatrix);
+        RenderSimpleMesh(meshes["sphere"], shaders["LabShader"], modelMatrix, glm::vec3(0, 0.2f, 0.8f));
 
     }
 
@@ -92,7 +96,7 @@ void Lab8::Update(float deltaTimeSeconds)
         modelMatrix = glm::rotate(modelMatrix, RADIANS(60.0f), glm::vec3(1, 0, 0));
         modelMatrix = glm::scale(modelMatrix, glm::vec3(0.5f));
         // TODO(student): Add or change the object colors
-        RenderSimpleMesh(meshes["box"], shaders["LabShader"], modelMatrix);
+        RenderSimpleMesh(meshes["box"], shaders["LabShader"], modelMatrix, glm::vec3(0.5f, 0.2f, 0.8f));
 
     }
 
@@ -109,14 +113,21 @@ void Lab8::Update(float deltaTimeSeconds)
         modelMatrix = glm::translate(modelMatrix, glm::vec3(0, 0.01f, 0));
         modelMatrix = glm::scale(modelMatrix, glm::vec3(0.25f));
         // TODO(student): Add or change the object colors
-        RenderSimpleMesh(meshes["plane"], shaders["LabShader"], modelMatrix);
+        RenderSimpleMesh(meshes["plane"], shaders["LabShader"], modelMatrix, glm::vec3(0.2f, 0.8f, 0.3f));
 
     }
 
     // Render the point light in the scene
     {
         glm::mat4 modelMatrix = glm::mat4(1);
-        modelMatrix = glm::translate(modelMatrix, lightPosition);
+        modelMatrix = glm::translate(modelMatrix, lightPosition[0]);
+        modelMatrix = glm::scale(modelMatrix, glm::vec3(0.1f));
+        RenderMesh(meshes["sphere"], shaders["Simple"], modelMatrix);
+    }
+
+    {
+        glm::mat4 modelMatrix = glm::mat4(1);
+        modelMatrix = glm::translate(modelMatrix, lightPosition[1]);
         modelMatrix = glm::scale(modelMatrix, glm::vec3(0.1f));
         RenderMesh(meshes["sphere"], shaders["Simple"], modelMatrix);
     }
@@ -139,10 +150,12 @@ void Lab8::RenderSimpleMesh(Mesh *mesh, Shader *shader, const glm::mat4 & modelM
 
     // Set shader uniforms for light properties
     int light_position = glGetUniformLocation(shader->program, "light_position");
-    glUniform3f(light_position, lightPosition.x, lightPosition.y, lightPosition.z);
+    // glUniform3f(light_position, lightPosition.x, lightPosition.y, lightPosition.z);
+    glUniform3fv(light_position, 2, glm::value_ptr(lightPosition[0]));
 
     int light_direction = glGetUniformLocation(shader->program, "light_direction");
-    glUniform3f(light_direction, lightDirection.x, lightDirection.y, lightDirection.z);
+    // glUniform3f(light_direction, lightDirection.x, lightDirection.y, lightDirection.z);
+    glUniform3fv(light_direction, 2, glm::value_ptr(lightDirection[0]));
 
     // Set eye position (camera position) uniform
     glm::vec3 eyePosition = GetSceneCamera()->m_transform->GetWorldPosition();
@@ -163,6 +176,8 @@ void Lab8::RenderSimpleMesh(Mesh *mesh, Shader *shader, const glm::mat4 & modelM
     glUniform3f(object_color, color.r, color.g, color.b);
 
     // TODO(student): Set any other shader uniforms that you need
+    int is_spotlight = glGetUniformLocation(shader->program, "is_spotlight");
+    glUniform1i(is_spotlight, isSpotlight);
 
     // Bind model matrix
     GLint loc_model_matrix = glGetUniformLocation(shader->program, "Model");
@@ -202,12 +217,12 @@ void Lab8::OnInputUpdate(float deltaTime, int mods)
         forward = glm::normalize(glm::vec3(forward.x, 0, forward.z));
 
         // Control light position using on W, A, S, D, E, Q
-        if (window->KeyHold(GLFW_KEY_W)) lightPosition -= forward * deltaTime * speed;
-        if (window->KeyHold(GLFW_KEY_A)) lightPosition -= right * deltaTime * speed;
-        if (window->KeyHold(GLFW_KEY_S)) lightPosition += forward * deltaTime * speed;
-        if (window->KeyHold(GLFW_KEY_D)) lightPosition += right * deltaTime * speed;
-        if (window->KeyHold(GLFW_KEY_E)) lightPosition += up * deltaTime * speed;
-        if (window->KeyHold(GLFW_KEY_Q)) lightPosition -= up * deltaTime * speed;
+        if (window->KeyHold(GLFW_KEY_W)) lightPosition[0] -= forward * deltaTime * speed;
+        if (window->KeyHold(GLFW_KEY_A)) lightPosition[0] -= right * deltaTime * speed;
+        if (window->KeyHold(GLFW_KEY_S)) lightPosition[0] += forward * deltaTime * speed;
+        if (window->KeyHold(GLFW_KEY_D)) lightPosition[0] += right * deltaTime * speed;
+        if (window->KeyHold(GLFW_KEY_E)) lightPosition[0] += up * deltaTime * speed;
+        if (window->KeyHold(GLFW_KEY_Q)) lightPosition[0] -= up * deltaTime * speed;
 
         // TODO(student): Set any other keys that you might need
 
@@ -220,7 +235,10 @@ void Lab8::OnKeyPress(int key, int mods)
     // Add key press event
 
     // TODO(student): Set keys that you might need
-
+    if (key == GLFW_KEY_F)
+    {
+        isSpotlight = !isSpotlight;
+    }
 }
 
 
