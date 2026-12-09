@@ -47,15 +47,15 @@ static std::string getSymbolName(CardType type)
     {
         case CardType::Hero: 
             return "sym_Hero";
-        case CardType::Knight:
+        case CardType::Knight: // patrat
             return "sym_Knight";
-        case CardType::SpecialKnight:
+        case CardType::SpecialKnight: // romb
             return "sym_SpecialKnight";
-        case CardType::Witch:
+        case CardType::Witch: // triunghi
             return "sym_Witch";
-        case CardType::Ghost:
+        case CardType::Ghost: // cerc
             return "sym_Ghost";
-        case CardType::Giant: 
+        case CardType::Giant: // dreptunghi
             return "sym_Giant";
     }
     return "sym_Knight";
@@ -197,11 +197,13 @@ static glm::vec2 posOf(const Card& card)
 }
 
 
+// deseneaza randul de carti si decide cum arata: fata/ spate, marita sau nu, contur sau gri
+// nu muta cartile - pozitia o stabilieste animateRow
 void Scene::renderRow(const std::vector<Card>& cards, bool faceUp, int skipIndex, bool isMyBoard)
 {
     for (size_t i = 0; i < cards.size(); i++)
     {
-        if ((int)i == skipIndex)
+        if ((int)i == skipIndex) // cartea tarsa cu mouse-ul nu se deseneaza aici, ci in update, ca sa fie deasupra
             continue;// dragged card drawn last
         
         const Card& card = cards[i];
@@ -214,8 +216,8 @@ void Scene::renderRow(const std::vector<Card>& cards, bool faceUp, int skipIndex
         bool selected = isMyBoard && (int)i == selectedAttacker;
         bool usedUp = isMyBoard && !(game.isPlayerTurn() && card.canAttack());
         float scale = 1;
-        if (selected)
-            scale = selectedScale;
+        if (selected) 
+            scale = selectedScale; // ANIMATIA DE SCALARE
         else if (!usedUp && cardContains(posOf(card), cardWidth, cardHeight, mousePos))
             scale = hoverScale;
 
@@ -343,7 +345,7 @@ void Scene::renderArrow(glm::vec2 from, glm::vec2 to)
     if (len <= headL)
         return; // too short to draw
 
-    float angle = std::atan2(d.y, d.x);
+    float angle = std::atan2(d.y, d.x); 
     glm::vec2 headBase = from + d / len * (len - headL);
 
     RenderMesh2D(meshes["arrowShaft"], shaders["VertexColor"],
@@ -365,7 +367,7 @@ void Scene::renderHero(const Card& hero, float x, float y)
 
     // HP: one heart per point, 10 per row, filling from the bottom row up (relative to the card, so they shake with it)
     glm::mat3 base = transform2D::Translate(x, y) * transform2D::Rotate(hero.getShakeAngle());
-    float pitch = (heroCardWidth - 8) / 10.0f;
+    float pitch = (heroCardWidth - 8) / 10.0f; // d dintre 2 inimi
     float icon = pitch * 0.9f;
     float startX = -heroCardWidth / 2 + 4 + pitch / 2;
     float startY = -heroCardHeight / 2 + 4 + pitch / 2;
@@ -471,10 +473,10 @@ void Scene::Init()
     // special cards: the same type symbols, in the ability's color
     struct AbilityColor { std::string suffix; glm::vec3 color; };
     const AbilityColor abilityColors[] = {
-        { "_LifeSteal", glm::vec3(119 / 255.0f, 171 / 255.0f, 89 / 255.0f) },
-        { "_Tank", glm::vec3(59 / 255.0f, 59 / 255.0f, 59 / 255.0f) },
-        { "_Charge", glm::vec3(255 / 255.0f, 234 / 255.0f, 97 / 255.0f) },
-        { "_Silence", glm::vec3(113 / 255.0f, 199 / 255.0f, 236 / 255.0f) },
+        { "_LifeSteal", glm::vec3(119 / 255.0f, 171 / 255.0f, 89 / 255.0f) }, // verde
+        { "_Tank", glm::vec3(59 / 255.0f, 59 / 255.0f, 59 / 255.0f) }, // gri inchis
+        { "_Charge", glm::vec3(255 / 255.0f, 234 / 255.0f, 97 / 255.0f) }, // galben
+        { "_Silence", glm::vec3(113 / 255.0f, 199 / 255.0f, 236 / 255.0f) }, // albastru deschis
     };
 
     for (const AbilityColor& a : abilityColors)

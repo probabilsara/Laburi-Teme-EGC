@@ -59,7 +59,9 @@ float Card::getShakeAngle() const{
     const float maxAngle = glm::radians(5.0f);
     const float numSwings = 5;
     float elapsed = shakeDuration - shakeTimeLeft;
-    return maxAngle * std::sin(elapsed / shakeDuration * numSwings * 2 * glm::pi<float>());
+    return maxAngle * std::sin(elapsed / shakeDuration * numSwings * 2 * glm::pi<float>()); // sinus de +- 5 grade, 5 oscilatii in 0,4s
+    // maxAngle - amplitudinea dorita 
+    // sin(...) - sinus face o oscilatie completa (sus, jos, inapoi la 0) cand arg parcurge 2pi ---- 5*2pi == 5 oscilatii
 }
 
 void Card::setCanAttack(bool value){
