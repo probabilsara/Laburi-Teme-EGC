@@ -1,0 +1,38 @@
+#pragma once
+
+#include <vector>
+
+#include "core/gpu/mesh.h"
+
+namespace tema2
+{
+    struct CelestialBody
+    {
+        Mesh* mesh;
+        glm::mat4 modelMatrix;
+        float radius;
+    };
+
+    struct Planet
+    {
+        CelestialBody body;
+        float orbitRadius;
+        float orbitSpeedDegrees;
+        float orbitalAngle;
+    };
+
+    class SolarSystem
+    {
+    public:
+        void Init();
+        void Update(float deltaTimeSeconds);
+
+        const CelestialBody& GetSun() const;
+        const std::vector<Planet>& GetPlanets() const;
+
+    private:
+        CelestialBody sun;
+        float sunRotationAngle = 0.0f;
+        std::vector<Planet> planets;
+    };
+}

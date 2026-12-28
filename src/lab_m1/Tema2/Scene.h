@@ -1,6 +1,7 @@
 #pragma once
 
 #include "components/simple_scene.h"
+#include "lab_m1/Tema2/SolarSystem.h"
 
 namespace tema2
 {
@@ -13,6 +14,8 @@ namespace tema2
         void Init() override;
 
     private:
+        SolarSystem solarSystem;
+
         void FrameStart() override;
         void Update(float deltaTimeSeconds) override;
         void FrameEnd() override;

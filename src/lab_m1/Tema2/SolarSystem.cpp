@@ -1,0 +1,74 @@
+#include "lab_m1/Tema2/SolarSystem.h"
+
+#include <cmath>
+
+#include "lab_m1/Tema2/meshes.h"
+
+namespace tema2
+{
+    void SolarSystem::Init(){
+        sun.mesh = ::tema2Meshes::CreateSphere("sun", 1.0f, glm::vec3(255.0f, 238.0f, 80.0f) / 255.0f, 3);
+        sun.radius = 1.6f;
+        sunRotationAngle = 0.0f;
+        planets.clear();
+
+        struct PlanetConfig
+        {
+            const char* name;
+            float radius;
+            float orbitRadius;
+            float orbitSpeedDegrees;
+            glm::vec3 color;
+        };
+
+        const PlanetConfig planetConfigs[] =
+        {
+            {"Mercury", 0.22f, 2.6f, 28.0f, glm::vec3(0.62f, 0.60f, 0.58f)},
+            {"Venus", 0.32f, 3.8f, 22.0f, glm::vec3(0.91f, 0.70f, 0.38f)},
+            {"Earth", 0.35f, 5.0f, 18.0f, glm::vec3(0.15f, 0.45f, 0.95f)},
+            {"Mars", 0.27f, 6.2f, 14.0f, glm::vec3(0.83f, 0.25f, 0.13f)},
+            {"Jupiter", 0.90f, 8.0f, 10.0f, glm::vec3(0.73f, 0.43f, 0.22f)},
+            {"Saturn", 0.75f, 9.9f, 7.0f, glm::vec3(0.84f, 0.73f, 0.49f)},
+            {"Uranus", 0.58f, 11.7f, 5.0f, glm::vec3(0.40f, 0.80f, 0.85f)}
+        };
+
+        const unsigned int planetCount = sizeof(planetConfigs) / sizeof(planetConfigs[0]);
+        planets.reserve(planetCount);
+
+        for (unsigned int i = 0; i < planetCount; ++i){
+            Planet planet;
+            planet.body.mesh = ::tema2Meshes::CreateSphere(planetConfigs[i].name, 1.0f, planetConfigs[i].color, 2);
+            planet.body.radius = planetConfigs[i].radius;
+            planet.body.modelMatrix = glm::mat4(1.0f);
+            planet.orbitRadius = planetConfigs[i].orbitRadius;
+            planet.orbitSpeedDegrees = planetConfigs[i].orbitSpeedDegrees;
+            planet.orbitalAngle = 2.0f * glm::pi<float>() * static_cast<float>(i) / planetCount;
+            planets.push_back(planet);
+        }
+
+        Update(0.0f);
+    }
+
+    void SolarSystem::Update(float deltaTimeSeconds){
+        sunRotationAngle += glm::radians(20.0f) * deltaTimeSeconds;
+        sun.modelMatrix = glm::rotate(glm::mat4(1.0f), sunRotationAngle, glm::vec3(0.0f, 1.0f, 0.0f));
+        sun.modelMatrix = glm::scale(sun.modelMatrix, glm::vec3(sun.radius));
+
+        for (Planet& planet : planets){
+            planet.orbitalAngle += glm::radians(planet.orbitSpeedDegrees) * deltaTimeSeconds;
+
+            const glm::vec3 position(planet.orbitRadius * std::cos(planet.orbitalAngle), 0.0f, planet.orbitRadius * std::sin(planet.orbitalAngle));
+
+            planet.body.modelMatrix = glm::translate(glm::mat4(1.0f), position);
+            planet.body.modelMatrix = glm::scale(planet.body.modelMatrix, glm::vec3(planet.body.radius));
+        }
+    }
+
+    const CelestialBody& SolarSystem::GetSun() const{
+        return sun;
+    }
+
+    const std::vector<Planet>& SolarSystem::GetPlanets() const{
+        return planets;
+    }
+}
