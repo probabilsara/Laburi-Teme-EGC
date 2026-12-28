@@ -45,7 +45,7 @@ int main(int argc, char **argv)
 
     // Create a new 3D world and start running it
     //World *world = new gfxc::SimpleScene();
-    World *world = new m1::Lab9(); //  saraScene::Scene();
+    World *world = new tema2::Scene();
     world->Init();
     world->Run();
 
