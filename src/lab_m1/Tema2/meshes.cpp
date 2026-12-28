@@ -82,3 +82,114 @@ Mesh* tema2Meshes::CreateSphere(const std::string &name, float radius, glm::vec3
     sphere->InitFromData(vertices, indices);
     return sphere;
 }
+
+Mesh* tema2Meshes::CreateCuboid(const std::string& name, const glm::vec3& color){
+    const glm::vec3 corners[] =
+    {
+        {-0.5f, -0.5f, -0.5f}, {0.5f, -0.5f, -0.5f},
+        {0.5f, 0.5f, -0.5f}, {-0.5f, 0.5f, -0.5f},
+        {-0.5f, -0.5f, 0.5f}, {0.5f, -0.5f, 0.5f},
+        {0.5f, 0.5f, 0.5f}, {-0.5f, 0.5f, 0.5f}
+    };
+
+    std::vector<VertexFormat> vertices;
+    for (const glm::vec3& corner : corners){
+        vertices.push_back(VertexFormat(corner, color));
+    }
+
+    const std::vector<unsigned int> indices =
+    {
+        0, 1, 2, 0, 2, 3,
+        4, 6, 5, 4, 7, 6,
+        0, 4, 5, 0, 5, 1,
+        3, 2, 6, 3, 6, 7,
+        0, 3, 7, 0, 7, 4,
+        1, 5, 6, 1, 6, 2
+    };
+
+    Mesh* mesh = new Mesh(name);
+    mesh->InitFromData(vertices, indices);
+    return mesh;
+}
+
+Mesh* tema2Meshes::CreateHemisphere(const std::string& name, const glm::vec3& color){
+    const unsigned int stacks = 12;
+    const unsigned int sectors = 24;
+    std::vector<VertexFormat> vertices;
+    std::vector<unsigned int> indices;
+
+    for (unsigned int i = 0; i <= stacks; ++i){
+        const float theta = (glm::pi<float>() * 0.5f) * static_cast<float>(i) / stacks;
+        for (unsigned int j = 0; j <= sectors; ++j){
+            const float phi = 2.0f * glm::pi<float>() * static_cast<float>(j) / sectors;
+            const glm::vec3 normal(
+                std::sin(theta) * std::cos(phi),
+                std::cos(theta),
+                std::sin(theta) * std::sin(phi)
+            );
+            vertices.push_back(VertexFormat(normal, color, normal));
+        }
+    }
+
+    for (unsigned int i = 0; i < stacks; ++i){
+        for (unsigned int j = 0; j < sectors; ++j){
+            const unsigned int a = i * (sectors + 1) + j;
+            const unsigned int b = a + sectors + 1;
+            const unsigned int c = a + 1;
+            const unsigned int d = b + 1;
+            indices.insert(indices.end(), {a, c, b, c, d, b});
+        }
+    }
+
+    Mesh* mesh = new Mesh(name);
+    mesh->InitFromData(vertices, indices);
+    return mesh;
+}
+
+Mesh* tema2Meshes::CreateCone(const std::string& name, const glm::vec3& color){
+    const unsigned int sectors = 24;
+    std::vector<VertexFormat> vertices;
+    std::vector<unsigned int> indices;
+    vertices.push_back(VertexFormat(glm::vec3(0.0f, 0.0f, -0.5f), color));
+
+    for (unsigned int i = 0; i < sectors; ++i){
+        const float angle = 2.0f * glm::pi<float>() * static_cast<float>(i) / sectors;
+        vertices.push_back(VertexFormat(glm::vec3(0.5f * std::cos(angle), 0.5f * std::sin(angle), -0.5f), color));
+    }
+
+    const unsigned int tip = static_cast<unsigned int>(vertices.size());
+    vertices.push_back(VertexFormat(glm::vec3(0.0f, 0.0f, 0.5f), color));
+
+    for (unsigned int i = 0; i < sectors; ++i){
+        const unsigned int current = i + 1;
+        const unsigned int next = (i + 1) % sectors + 1;
+        indices.insert(indices.end(), {0, next, current, current, next, tip});
+    }
+
+    Mesh* mesh = new Mesh(name);
+    mesh->InitFromData(vertices, indices);
+    return mesh;
+}
+
+Mesh* tema2Meshes::CreateTriangularPrism(const std::string& name, const glm::vec3& color){
+    const std::vector<VertexFormat> vertices =
+    {
+        VertexFormat(glm::vec3(0.0f, 0.5f, 0.5f), color),
+        VertexFormat(glm::vec3(0.0f, 0.5f, -0.5f), color),
+        VertexFormat(glm::vec3(1.0f, 0.5f, -0.5f), color),
+        VertexFormat(glm::vec3(0.0f, -0.5f, 0.5f), color),
+        VertexFormat(glm::vec3(0.0f, -0.5f, -0.5f), color),
+        VertexFormat(glm::vec3(1.0f, -0.5f, -0.5f), color)
+    };
+    const std::vector<unsigned int> indices =
+    {
+        0, 1, 2, 3, 5, 4,
+        0, 3, 4, 0, 4, 1,
+        1, 4, 5, 1, 5, 2,
+        2, 5, 3, 2, 3, 0
+    };
+
+    Mesh* mesh = new Mesh(name);
+    mesh->InitFromData(vertices, indices);
+    return mesh;
+}

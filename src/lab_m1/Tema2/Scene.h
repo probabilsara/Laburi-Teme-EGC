@@ -1,7 +1,10 @@
 #pragma once
 
+#include <vector>
+
 #include "components/simple_scene.h"
 #include "lab_m1/Tema2/SolarSystem.h"
+#include "lab_m1/Tema2/SpaceShip.h"
 
 namespace tema2
 {
@@ -14,8 +17,19 @@ namespace tema2
         void Init() override;
 
     private:
-        SolarSystem solarSystem;
+        struct Projectile
+        {
+            glm::vec3 position;
+            glm::vec3 direction;
+            float distanceTravelled;
+        };
 
+        SolarSystem solarSystem;
+        SpaceShip spaceShip;
+        std::vector<Projectile> projectiles;
+
+        void UpdateFollowCamera();
+        void FireProjectile();
         void FrameStart() override;
         void Update(float deltaTimeSeconds) override;
         void FrameEnd() override;
