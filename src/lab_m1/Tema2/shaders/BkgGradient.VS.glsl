@@ -1,11 +1,14 @@
 #version 330
 
-// A7: patrulaterul este deja in spatiul clip, deci nu se aplica matricele camerei
 layout(location = 0) in vec3 v_position;
 
-out vec2 screen_position;
+uniform mat4 Model;
+uniform mat4 View;
+uniform mat4 Projection;
+
+out vec3 world_direction;
 
 void main(){
-    screen_position = v_position.xy;
-    gl_Position = vec4(v_position.xy, 0.0, 1.0);
+    world_direction = normalize(mat3(Model) * v_position);
+    gl_Position = Projection * View * Model * vec4(v_position, 1.0);
 }

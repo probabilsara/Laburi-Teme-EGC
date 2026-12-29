@@ -15,6 +15,7 @@ namespace tema2{
     static const float thrustAcceleration = 8.0f;
     static const float maximumSpeed = 10.0f;
     static const float brakingDeceleration = 12.0f;
+    static const float projectileSpawnOffset = 2.25f;
 
     SpaceShip::SpaceShip() : position(0.0f, 0.0f, 14.0f), velocity(0.0f), yawAngle(glm::pi<float>()), durability(100.0f){
     }
@@ -124,7 +125,7 @@ namespace tema2{
     }
 
     glm::vec3 SpaceShip::getMuzzlePosition() const{
-        return position + getForward() * 2.15f;
+        return position + getForward() * projectileSpawnOffset;
     }
 
     glm::mat4 SpaceShip::getModelMatrix() const{

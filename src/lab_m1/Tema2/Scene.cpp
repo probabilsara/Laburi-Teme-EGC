@@ -1,5 +1,6 @@
 #include "lab_m1/Tema2/Scene.h"
 #include "lab_m1/Tema2/meshes.h"
+#include "components/transform.h"
 
 #include <cmath>
 #include <random>
@@ -10,6 +11,7 @@ using namespace std;
 static const float projectileRadius = 0.18f;
 static const float projectileSpeed = 32.0f;
 static const float projectileMaxDistance = 115.0f;
+static const float backgroundSphereRadius = 150.0f;
 static const float playerContactHysteresis = 0.25f;
 static const float destructionDuration = 0.5f;
 
@@ -57,17 +59,8 @@ namespace tema2{
         autonomousShips.init();
         meshes["projectile"] = ::tema2Meshes::CreateSphere("projectile", projectileRadius, glm::vec3(190.0f, 227.0f, 182.0f) / 255.0f, 1);
 
-        // A7: patrulaterul in spatiul clip acopera fereastra cu gradientul
-        const vector<VertexFormat> backgroundVertices =
-        {
-            VertexFormat(glm::vec3(-1.0f, -1.0f, 0.0f)),
-            VertexFormat(glm::vec3(1.0f, -1.0f, 0.0f)),
-            VertexFormat(glm::vec3(1.0f, 1.0f, 0.0f)),
-            VertexFormat(glm::vec3(-1.0f, 1.0f, 0.0f))
-        };
-        const vector<unsigned int> backgroundIndices = { 0, 1, 2, 0, 2, 3 };
-        meshes["background"] = new Mesh("background");
-        ::tema2Meshes::initMeshFromIndices(meshes["background"], backgroundVertices, backgroundIndices);
+        // A7: sfera de fundal inconjoara camera si este randata din interior
+        meshes["background"] = ::tema2Meshes::CreateSphere("background", 1.0f, glm::vec3(1.0f), 3);
 
         Shader* backgroundShader = new Shader("BkgGradient");
         backgroundShader->AddShader(PATH_JOIN(window->props.selfDir, SOURCE_PATH::M1, "Tema2", "shaders", "BkgGradient.VS.glsl"), GL_VERTEX_SHADER);
@@ -152,7 +145,10 @@ namespace tema2{
         const GLboolean cullingWasEnabled = glIsEnabled(GL_CULL_FACE);
         glDisable(GL_DEPTH_TEST);
         glDisable(GL_CULL_FACE);
-        RenderMesh(meshes["background"], shaders["BkgGradient"], glm::mat4(1.0f));
+        glm::mat4 backgroundModelMatrix = glm::translate(
+            glm::mat4(1.0f), GetSceneCamera()->m_transform->GetWorldPosition());
+        backgroundModelMatrix = glm::scale(backgroundModelMatrix, glm::vec3(backgroundSphereRadius));
+        RenderMesh(meshes["background"], shaders["BkgGradient"], backgroundModelMatrix);
         if (depthTestWasEnabled){
             glEnable(GL_DEPTH_TEST);
         }
@@ -427,9 +423,9 @@ namespace tema2{
 
             projectile.position = endPosition;
             projectile.distanceTravelled += stepDistance;
-            if (projectile.distanceTravelled >= projectileMaxDistance){
+            if(projectile.distanceTravelled >= projectileMaxDistance){
                 projectiles.erase(projectiles.begin() + i);
-            } else {
+            } else{
                 i++;
             }
         }
@@ -451,9 +447,9 @@ namespace tema2{
                 directionDistribution(particleGenerator),
                 directionDistribution(particleGenerator)
             );
-            if (glm::length(direction) < 0.01f){
+            if(glm::length(direction) < 0.01f){
                 direction = glm::vec3(1.0f, 0.0f, 0.0f);
-            } else {
+            } else{
                 direction = glm::normalize(direction);
             }
 

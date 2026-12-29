@@ -1,21 +1,15 @@
 #version 330
 
-in vec2 screen_position;
-
-uniform mat4 View;
-uniform mat4 Projection;
+in vec3 world_direction;
 
 layout(location = 0) out vec4 out_color;
 
 void main(){
-    // reconstruieste raza vizuala si o roteste in spatiul global pentru a pastra orientarea gradientului
-    vec4 viewDirection = inverse(Projection) * vec4(screen_position, -1.0, 1.0);
-    vec3 worldDirection = normalize(mat3(transpose(View)) * normalize(viewDirection.xyz / viewDirection.w));
-    float height = worldDirection.y * 0.5 + 0.5;
+    float height = normalize(world_direction).y * 0.5 + 0.5;
 
     // A7: combina culorile in functie de directia verticala globala
-    vec3 lowerColor = vec3(14,8,24) / 255.0;
-    vec3 upperColor = vec3(44,17,79) / 255.0;
+    vec3 lowerColor = vec3(14.0, 8.0, 24.0) / 255.0;
+    vec3 upperColor = vec3(44.0, 17.0, 79.0) / 255.0;
     vec3 color = mix(lowerColor, upperColor, height);
 
     out_color = vec4(color, 1.0);
