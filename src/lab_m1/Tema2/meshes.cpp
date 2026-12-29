@@ -83,6 +83,7 @@ Mesh* tema2Meshes::CreateSphere(const std::string &name, float radius, glm::vec3
     return sphere;
 }
 
+// Space Ship
 Mesh* tema2Meshes::CreateCuboid(const std::string& name, const glm::vec3& color){
     const glm::vec3 corners[] =
     {

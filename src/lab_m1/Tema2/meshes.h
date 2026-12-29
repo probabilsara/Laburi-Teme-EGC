@@ -5,6 +5,7 @@
 namespace tema2Meshes
 {
     Mesh* CreateSphere(const std::string &name, float radius, glm::vec3 color, unsigned int fragmentationDepth);
+    
     Mesh* CreateCuboid(const std::string& name, const glm::vec3& color);
     Mesh* CreateHemisphere(const std::string& name, const glm::vec3& color);
     Mesh* CreateCone(const std::string& name, const glm::vec3& color);

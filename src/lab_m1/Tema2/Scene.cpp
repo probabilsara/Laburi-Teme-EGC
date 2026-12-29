@@ -13,6 +13,7 @@ namespace tema2
 
     void Scene::Init(){
         solarSystem.Init();
+        asteroidField.Init(solarSystem);
         spaceShip.Init();
         meshes["projectile"] = ::tema2Meshes::CreateSphere("projectile", 0.12f, glm::vec3(1.0f, 0.9f, 0.2f), 1);
         UpdateFollowCamera();
@@ -28,6 +29,7 @@ namespace tema2
 
     void Scene::Update(float deltaTimeSeconds){
         solarSystem.Update(deltaTimeSeconds);
+        asteroidField.Update(deltaTimeSeconds, solarSystem);
         UpdateFollowCamera();
 
         const float projectileSpeed = 20.0f;
@@ -49,6 +51,12 @@ namespace tema2
 
         for (const Planet& planet : solarSystem.GetPlanets()){
             RenderMesh(planet.body.mesh, shaders["VertexColor"], planet.body.modelMatrix);
+        }
+
+        for (const Asteroid& asteroid : asteroidField.GetAsteroids()){
+            glm::mat4 asteroidModelMatrix = glm::translate(glm::mat4(1.0f), asteroid.position);
+            asteroidModelMatrix = glm::scale(asteroidModelMatrix, glm::vec3(asteroid.radius));
+            RenderMesh(asteroid.mesh, shaders["VertexColor"], asteroidModelMatrix);
         }
 
         const glm::mat4 shipModelMatrix = spaceShip.GetModelMatrix();
@@ -74,7 +82,7 @@ namespace tema2
     }
 
     void Scene::FrameEnd(){
-        DrawCoordinateSystem();
+        // DrawCoordinateSystem();
     }
 
     void Scene::FireProjectile(){
