@@ -27,7 +27,7 @@ namespace tema2
         SpaceShip();
         void Init();
         void Init(const glm::vec3& initialPosition, const SpaceShipColors& colors, const std::string& meshPrefix);
-        void Move(const glm::vec3& localInput, float distance);
+        void UpdateMovement(const glm::vec3& localInput, float deltaTimeSeconds, bool braking);
         void RotateYaw(float angle);
         void SetPosition(const glm::vec3& position);
         void SetYawAngle(float angle);
@@ -45,6 +45,7 @@ namespace tema2
     private:
         std::vector<SpaceShipPart> parts;
         glm::vec3 position;
+        glm::vec3 velocity;
         float yawAngle;
         float durability;
     };

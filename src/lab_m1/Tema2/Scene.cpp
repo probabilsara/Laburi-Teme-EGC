@@ -433,7 +433,6 @@ namespace tema2
         if (!spaceShip.IsAlive()){
             return;
         }
-        const float movementSpeed = 5.0f;
         const float rotationSpeed = RADIANS(60.0f);
         glm::vec3 movementInput(0.0f);
 
@@ -455,7 +454,7 @@ namespace tema2
         if (window->KeyHold(GLFW_KEY_Z)){
             movementInput.y -= 1.0f;
         }
-        spaceShip.Move(movementInput, movementSpeed * deltaTime);
+        spaceShip.UpdateMovement(movementInput, deltaTime, window->KeyHold(GLFW_KEY_SPACE));
 
         float yawInput = 0.0f;
         if (window->KeyHold(GLFW_KEY_A)){

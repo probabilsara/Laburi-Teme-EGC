@@ -11,7 +11,14 @@ static glm::mat4 CreatePartTransform(const glm::vec3& position, const glm::vec3&
 
 namespace tema2
 {
-    SpaceShip::SpaceShip() : position(0.0f, 0.0f, 14.0f), yawAngle(glm::pi<float>()), durability(100.0f){
+    namespace
+    {
+        const float thrustAcceleration = 8.0f;
+        const float maximumSpeed = 10.0f;
+        const float brakingDeceleration = 12.0f;
+    }
+
+    SpaceShip::SpaceShip() : position(0.0f, 0.0f, 14.0f), velocity(0.0f), yawAngle(glm::pi<float>()), durability(100.0f){
     }
 
     void SpaceShip::Init(){
@@ -28,6 +35,7 @@ namespace tema2
     void SpaceShip::Init(const glm::vec3& initialPosition, const SpaceShipColors& colors, const std::string& meshPrefix){
         parts.clear();
         position = initialPosition;
+        velocity = glm::vec3(0.0f);
         yawAngle = glm::pi<float>();
         durability = 100.0f;
 
@@ -44,15 +52,27 @@ namespace tema2
         parts.push_back({wing, CreatePartTransform(glm::vec3(-0.34f, 0.0f, 0.0f), glm::vec3(-1.35f, 0.08f, 1.0f))});
     }
 
-    void SpaceShip::Move(const glm::vec3& localInput, float distance){
+    void SpaceShip::UpdateMovement(const glm::vec3& localInput, float deltaTimeSeconds, bool braking){
         const glm::vec3 forward = GetForward();
-        const glm::vec3 right(GetForward().z, 0.0f, -GetForward().x);
+        const glm::vec3 right(forward.z, 0.0f, -forward.x);
         glm::vec3 direction = right * localInput.x + glm::vec3(0.0f, localInput.y, 0.0f) + forward * localInput.z;
         const float inputLength = glm::length(direction);
         if (inputLength > 1.0f){
             direction /= inputLength;
         }
-        position += direction * distance;
+
+        velocity += direction * thrustAcceleration * deltaTimeSeconds;
+        float speed = glm::length(velocity);
+        if (speed > maximumSpeed){
+            velocity *= maximumSpeed / speed;
+            speed = maximumSpeed;
+        }
+
+        if (braking && speed > 0.0f){
+            const float newSpeed = glm::max(speed - brakingDeceleration * deltaTimeSeconds, 0.0f);
+            velocity *= newSpeed / speed;
+        }
+        position += velocity * deltaTimeSeconds;
     }
 
     void SpaceShip::RotateYaw(float angle){
@@ -76,6 +96,7 @@ namespace tema2
 
     void SpaceShip::Reset(){
         position = glm::vec3(0.0f, 0.0f, 14.0f);
+        velocity = glm::vec3(0.0f);
         yawAngle = glm::pi<float>();
         durability = 100.0f;
     }
