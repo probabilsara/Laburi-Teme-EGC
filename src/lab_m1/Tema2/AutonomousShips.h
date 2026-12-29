@@ -4,10 +4,9 @@
 
 #include "lab_m1/Tema2/SpaceShip.h"
 
-namespace tema2
-{
-    struct AutonomousShip
-    {
+namespace tema2{
+    // starea navei npc, cu viteza orizontala pentru pastrarea altitudinii
+    struct AutonomousShip{
         SpaceShip ship;
         glm::vec3 velocity;
         glm::vec3 initialPosition;
@@ -17,20 +16,21 @@ namespace tema2
         bool isDestroyed;
     };
 
-    class AutonomousShips
-    {
+    // miscarea, limitele, separarea si distrugerea navelor npc
+    class AutonomousShips{
     public:
-        void Init();
-        void Reset();
-        void Update(float deltaTimeSeconds);
-        const std::vector<AutonomousShip>& GetShips() const;
-        std::vector<AutonomousShip>& GetShips();
-        void BeginDestruction(AutonomousShip& ship);
+        void init();
+        void reset();
+        void update(float deltaTimeSeconds);
+        const std::vector<AutonomousShip>& getShips() const;
+        std::vector<AutonomousShip>& getShips();
+        void beginDestruction(AutonomousShip& autonomousShip);
 
     private:
         std::vector<AutonomousShip> ships;
 
-        void ResolveBoundaryCollision(AutonomousShip& ship);
+        // navele npc ricoseaza la margini si se separa la contact
+        void ResolveBoundaryCollision(AutonomousShip& autonomousShip);
         void ResolveShipCollision(AutonomousShip& first, AutonomousShip& second);
     };
 }

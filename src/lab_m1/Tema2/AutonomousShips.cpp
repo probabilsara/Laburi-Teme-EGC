@@ -6,43 +6,38 @@
 
 using namespace std;
 
-namespace
-{
-    const float mapMinimum = -100.0f;
-    const float mapMaximum = 100.0f;
-    const float shipBoundaryRadius = 2.0f;
-    const float destructionDuration = 0.5f;
-}
+static const float mapMinimum = -100.0f;
+static const float mapMaximum = 100.0f;
+static const float destructionDuration = 0.5f; // t pana cand nava distrusa dispare
 
-namespace tema2
-{
-    void AutonomousShips::Init(){
+namespace tema2{
+    void AutonomousShips::init(){
         ships.clear();
 
-        struct ShipConfig
-        {
+        struct ShipConfig{
             glm::vec3 position;
             glm::vec3 color;
         };
 
         const ShipConfig shipConfigs[] =
         {
-            {glm::vec3(20.0f, 5.0f, 0.0f), glm::vec3(255.0f, 219.0f, 219.0f) / 255.0f},
-            {glm::vec3(-20.0f, -5.0f, 0.0f), glm::vec3(255.0f, 242.0f, 230.0f) / 255.0f},
-            {glm::vec3(0.0f, 15.0f, -25.0f), glm::vec3(249.0f, 255.0f, 224.0f) / 255.0f},
-            {glm::vec3(30.0f, -10.0f, -20.0f), glm::vec3(219.0f, 231.0f, 255.0f) / 255.0f},
-            {glm::vec3(-30.0f, 12.0f, -20.0f), glm::vec3(236.0f, 222.0f, 255.0f) / 255.0f},
-            {glm::vec3(0.0f, -15.0f, 25.0f), glm::vec3(255.0f, 219.0f, 219.0f) / 255.0f},
-            {glm::vec3(45.0f, 0.0f, 20.0f), glm::vec3(255.0f, 242.0f, 230.0f) / 255.0f},
-            {glm::vec3(-45.0f, 0.0f, 20.0f), glm::vec3(249.0f, 255.0f, 224.0f) / 255.0f}
+            {glm::vec3(18.0f, 6.0f, -3.0f), glm::vec3(225.0f, 164.0f, 183.0f) / 255.0f},
+            {glm::vec3(-23.0f, -4.0f, 2.0f), glm::vec3(237.0f, 205.0f, 169.0f) / 255.0f},
+            {glm::vec3(3.0f, 17.0f, -27.0f), glm::vec3(192.0f, 218.0f, 160.0f) / 255.0f},
+            {glm::vec3(32.0f, -12.0f, -18.0f), glm::vec3(155.0f, 187.0f, 229.0f) / 255.0f},
+            {glm::vec3(-33.0f, 10.0f, -23.0f), glm::vec3(198.0f, 171.0f, 220.0f) / 255.0f},
+            {glm::vec3(-2.0f, -17.0f, 28.0f), glm::vec3(224.0f, 177.0f, 156.0f) / 255.0f},
+            {glm::vec3(43.0f, 2.0f, 23.0f), glm::vec3(160.0f, 205.0f, 198.0f) / 255.0f},
+            {glm::vec3(-47.0f, -2.0f, 18.0f), glm::vec3(215.0f, 196.0f, 151.0f) / 255.0f}
         };
 
-        mt19937 generator(230);
+        // seedul fix pastreaza aceleasi directii si viteze intre rulari
+        mt19937 generator(917);
         uniform_real_distribution<float> directionDistribution(-1.0f, 1.0f);
-        uniform_real_distribution<float> speedDistribution(2.0f, 4.0f);
+        uniform_real_distribution<float> speedDistribution(2.3f, 4.2f);
 
-        for (size_t i = 0; i < sizeof(shipConfigs) / sizeof(shipConfigs[0]); ++i){
-            AutonomousShip ship;
+        for(size_t i = 0; i < sizeof(shipConfigs) / sizeof(shipConfigs[0]); i++){
+            AutonomousShip autonomousShip;
             const glm::vec3 bodyColor = shipConfigs[i].color;
             const SpaceShipColors colors =
             {
@@ -52,8 +47,9 @@ namespace tema2
                 bodyColor
             };
             const string meshPrefix = "autonomousShip" + to_string(i);
-            ship.ship.Init(shipConfigs[i].position, colors, meshPrefix);
+            autonomousShip.ship.init(shipConfigs[i].position, colors, meshPrefix);
 
+            // navele npc zboara orizontal si isi pastreaza altitudinea initiala
             glm::vec3 direction(
                 directionDistribution(generator),
                 0.0f,
@@ -62,50 +58,51 @@ namespace tema2
             if (glm::length(direction) < 0.01f){
                 direction = glm::vec3(1.0f, 0.0f, 0.0f);
             }
-            ship.velocity = glm::normalize(direction) * speedDistribution(generator);
-            ship.initialPosition = shipConfigs[i].position;
-            ship.initialVelocity = ship.velocity;
-            ship.destructionTimeRemaining = 0.0f;
-            ship.isDying = false;
-            ship.isDestroyed = false;
-            ship.ship.SetYawAngle(atan2(ship.velocity.x, ship.velocity.z));
-            ships.push_back(ship);
+            autonomousShip.velocity = glm::normalize(direction) * speedDistribution(generator);
+            autonomousShip.initialPosition = shipConfigs[i].position;
+            autonomousShip.initialVelocity = autonomousShip.velocity;
+            autonomousShip.destructionTimeRemaining = 0.0f;
+            autonomousShip.isDying = false;
+            autonomousShip.isDestroyed = false;
+            autonomousShip.ship.SetYawAngle(atan2(autonomousShip.velocity.x, autonomousShip.velocity.z));
+            ships.push_back(autonomousShip);
         }
     }
 
-    void AutonomousShips::Reset(){
-        for (AutonomousShip& ship : ships){
-            ship.ship.SetPosition(ship.initialPosition);
-            ship.velocity = ship.initialVelocity;
-            ship.destructionTimeRemaining = 0.0f;
-            ship.isDying = false;
-            ship.isDestroyed = false;
-            ship.ship.SetYawAngle(atan2(ship.velocity.x, ship.velocity.z));
+    void AutonomousShips::reset(){
+        for(AutonomousShip& autonomousShip : ships){
+            autonomousShip.ship.SetPosition(autonomousShip.initialPosition);
+            autonomousShip.velocity = autonomousShip.initialVelocity;
+            autonomousShip.destructionTimeRemaining = 0.0f;
+            autonomousShip.isDying = false;
+            autonomousShip.isDestroyed = false;
+            autonomousShip.ship.SetYawAngle(atan2(autonomousShip.velocity.x, autonomousShip.velocity.z));
         }
     }
 
-    void AutonomousShips::Update(float deltaTimeSeconds){
-        for (AutonomousShip& ship : ships){
-            if (ship.isDestroyed){
+    void AutonomousShips::update(float deltaTimeSeconds){
+        // deplaseaza navele active si rezolva coliziunile dintre ele
+        for(AutonomousShip& autonomousShip : ships){
+            if (autonomousShip.isDestroyed){
                 continue;
             }
-            if (ship.isDying){
-                ship.destructionTimeRemaining -= deltaTimeSeconds;
-                if (ship.destructionTimeRemaining <= 0.0f){
-                    ship.isDestroyed = true;
+            if (autonomousShip.isDying){
+                autonomousShip.destructionTimeRemaining -= deltaTimeSeconds;
+                if (autonomousShip.destructionTimeRemaining <= 0.0f){
+                    autonomousShip.isDestroyed = true;
                 }
                 continue;
             }
-            ship.ship.SetPosition(ship.ship.GetPosition() + ship.velocity * deltaTimeSeconds);
-            ResolveBoundaryCollision(ship);
-            ship.ship.SetYawAngle(atan2(ship.velocity.x, ship.velocity.z));
+            autonomousShip.ship.SetPosition(autonomousShip.ship.getPosition() + autonomousShip.velocity * deltaTimeSeconds);
+            ResolveBoundaryCollision(autonomousShip);
+            autonomousShip.ship.SetYawAngle(atan2(autonomousShip.velocity.x, autonomousShip.velocity.z));
         }
 
-        for (size_t i = 0; i < ships.size(); ++i){
+        for(size_t i = 0; i < ships.size(); i++){
             if (ships[i].isDying || ships[i].isDestroyed){
                 continue;
             }
-            for (size_t j = i + 1; j < ships.size(); ++j){
+            for(size_t j = i + 1; j < ships.size(); j++){
                 if (ships[j].isDying || ships[j].isDestroyed){
                     continue;
                 }
@@ -114,49 +111,47 @@ namespace tema2
         }
     }
 
-    void AutonomousShips::BeginDestruction(AutonomousShip& ship){
-        if (ship.isDying || ship.isDestroyed){
+    void AutonomousShips::beginDestruction(AutonomousShip& autonomousShip){
+        if (autonomousShip.isDying || autonomousShip.isDestroyed){
             return;
         }
-        ship.isDying = true;
-        ship.destructionTimeRemaining = destructionDuration;
+        autonomousShip.isDying = true;
+        autonomousShip.destructionTimeRemaining = destructionDuration;
     }
 
-    const vector<AutonomousShip>& AutonomousShips::GetShips() const{
+    const vector<AutonomousShip>& AutonomousShips::getShips() const{
         return ships;
     }
 
-    vector<AutonomousShip>& AutonomousShips::GetShips(){
+    vector<AutonomousShip>& AutonomousShips::getShips(){
         return ships;
     }
 
-    void AutonomousShips::ResolveBoundaryCollision(AutonomousShip& ship){
-        const float minimum = mapMinimum + shipBoundaryRadius;
-        const float maximum = mapMaximum - shipBoundaryRadius;
-        glm::vec3 position = ship.ship.GetPosition();
+    void AutonomousShips::ResolveBoundaryCollision(AutonomousShip& autonomousShip){
+        const float minimum = mapMinimum;
+        const float maximum = mapMaximum;
+        glm::vec3 position = autonomousShip.ship.getPosition();
 
-        for (int axis = 0; axis < 3; axis += 2){
+        for(int axis = 0; axis < 3; axis += 2){
             if (position[axis] < minimum){
                 position[axis] = minimum;
-                ship.velocity[axis] = abs(ship.velocity[axis]);
+                autonomousShip.velocity[axis] = abs(autonomousShip.velocity[axis]);
             } else if (position[axis] > maximum){
                 position[axis] = maximum;
-                ship.velocity[axis] = -abs(ship.velocity[axis]);
+                autonomousShip.velocity[axis] = -abs(autonomousShip.velocity[axis]);
             }
         }
-        ship.ship.SetPosition(position);
+        autonomousShip.ship.SetPosition(position);
     }
 
     void AutonomousShips::ResolveShipCollision(AutonomousShip& first, AutonomousShip& second){
-        const glm::vec3 separation = second.ship.GetPosition() - first.ship.GetPosition();
-        const float minimumDistance = first.ship.GetCollisionRadius() + second.ship.GetCollisionRadius();
+        const glm::vec3 separation = second.ship.getPosition() - first.ship.getPosition();
+        const float minimumDistance = first.ship.getCollisionRadius() + second.ship.getCollisionRadius();
         if (abs(separation.y) >= minimumDistance){
             return;
         }
 
-        const float minimumHorizontalDistance = sqrt(
-            minimumDistance * minimumDistance - separation.y * separation.y
-        );
+        const float minimumHorizontalDistance = sqrt(minimumDistance * minimumDistance - separation.y * separation.y);
         const glm::vec3 horizontalSeparation(separation.x, 0.0f, separation.z);
         const float horizontalDistance = glm::length(horizontalSeparation);
         if (horizontalDistance >= minimumHorizontalDistance){
@@ -169,9 +164,10 @@ namespace tema2
         }
 
         const float overlap = minimumHorizontalDistance - horizontalDistance + 0.001f;
-        first.ship.SetPosition(first.ship.GetPosition() - normal * (overlap * 0.5f));
-        second.ship.SetPosition(second.ship.GetPosition() + normal * (overlap * 0.5f));
+        first.ship.SetPosition(first.ship.getPosition() - normal * (overlap * 0.5f));
+        second.ship.SetPosition(second.ship.getPosition() + normal * (overlap * 0.5f));
 
+        // schimba doar componentele vitezei pe normala la apropierea navelor
         const float relativeVelocity = glm::dot(first.velocity - second.velocity, normal);
         if (relativeVelocity > 0.0f){
             first.velocity -= relativeVelocity * normal;

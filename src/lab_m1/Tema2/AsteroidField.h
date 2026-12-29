@@ -1,14 +1,14 @@
 #pragma once
 
-#include <vector>
-
 #include "core/gpu/mesh.h"
 #include "lab_m1/Tema2/SolarSystem.h"
 
+#include <vector>
+
 namespace tema2
 {
-    struct Asteroid
-    {
+    // pastram valorile initiale pentru R
+    struct Asteroid{
         Mesh* mesh;
         glm::vec3 position;
         glm::vec3 velocity;
@@ -24,15 +24,14 @@ namespace tema2
         bool isDestroyed;
     };
 
-    class AsteroidField
-    {
+    class AsteroidField{
     public:
-        void Init(const SolarSystem& solarSystem);
-        void Reset();
-        void Update(float deltaTimeSeconds, const SolarSystem& solarSystem);
-        const std::vector<Asteroid>& GetAsteroids() const;
-        std::vector<Asteroid>& GetAsteroids();
-        void BeginDestruction(Asteroid& asteroid);
+        void init(const SolarSystem& solarSystem, const glm::vec3& playerSpawnPosition);
+        void reset();
+        void update(float deltaTimeSeconds, const SolarSystem& solarSystem);
+        const std::vector<Asteroid>& getAsteroids() const;
+        std::vector<Asteroid>& getAsteroids();
+        void beginDestruction(Asteroid& asteroid);
 
     private:
         std::vector<Asteroid> asteroids;

@@ -4,25 +4,24 @@
 
 #include "core/gpu/mesh.h"
 
-namespace tema2
-{
-    struct CelestialBody
-    {
+namespace tema2{
+    // soare, planete, luni
+    struct CelestialBody{
         Mesh* mesh;
         glm::mat4 modelMatrix;
         float radius;
     };
 
-    struct Moon
-    {
+    // luna orbiteaza planeta parinte folosind pozitia ei
+    struct Moon{
         CelestialBody body;
         float orbitRadius;
         float orbitSpeedDegrees;
         float orbitalAngle;
     };
 
-    struct Planet
-    {
+    // planeta poate contine si inelul A8 si parametrii orbitei
+    struct Planet{
         CelestialBody body;
         Mesh* ringMesh;
         float orbitRadius;
@@ -31,15 +30,15 @@ namespace tema2
         std::vector<Moon> moons;
     };
 
-    class SolarSystem
-    {
+    // creeaza corpurile sistemului solar si le actualizeaza orbitele
+    class SolarSystem{
     public:
-        void Init();
-        void Reset();
-        void Update(float deltaTimeSeconds);
+        void init();
+        void reset();
+        void update(float deltaTimeSeconds);
 
-        const CelestialBody& GetSun() const;
-        const std::vector<Planet>& GetPlanets() const;
+        const CelestialBody& getSun() const;
+        const std::vector<Planet>& getPlanets() const;
 
     private:
         CelestialBody sun;

@@ -1,5 +1,6 @@
 #version 330
 
+// A7: patrulaterul este deja in spatiul clip, deci nu se aplica matricele camerei
 layout(location = 0) in vec3 v_position;
 
 out vec2 screen_position;
