@@ -51,6 +51,9 @@ namespace tema2
 
         for (const Planet& planet : solarSystem.GetPlanets()){
             RenderMesh(planet.body.mesh, shaders["VertexColor"], planet.body.modelMatrix);
+            for (const Moon& moon : planet.moons){
+                RenderMesh(moon.body.mesh, shaders["VertexColor"], moon.body.modelMatrix);
+            }
         }
 
         for (const Asteroid& asteroid : asteroidField.GetAsteroids()){

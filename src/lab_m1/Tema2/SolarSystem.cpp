@@ -1,6 +1,7 @@
 #include "lab_m1/Tema2/SolarSystem.h"
 
 #include <cmath>
+#include <string>
 
 #include "lab_m1/Tema2/meshes.h"
 
@@ -43,6 +44,15 @@ namespace tema2
             planet.orbitRadius = planetConfigs[i].orbitRadius;
             planet.orbitSpeedDegrees = planetConfigs[i].orbitSpeedDegrees;
             planet.orbitalAngle = 2.0f * glm::pi<float>() * static_cast<float>(i) / planetCount;
+
+            Moon moon;
+            moon.body.mesh = ::tema2Meshes::CreateSphere(std::string(planetConfigs[i].name) + "_moon", 1.0f, glm::vec3(0.72f, 0.72f, 0.76f), 1);
+            moon.body.radius = glm::max(0.08f, planet.body.radius * 0.25f);
+            moon.orbitRadius = planet.body.radius * 1.6f + 0.2f;
+            moon.orbitSpeedDegrees = 75.0f + 5.0f * static_cast<float>(i);
+            moon.orbitalAngle = glm::pi<float>() * static_cast<float>(i) / planetCount;
+            planet.moons.push_back(moon);
+
             planets.push_back(planet);
         }
 
@@ -61,6 +71,17 @@ namespace tema2
 
             planet.body.modelMatrix = glm::translate(glm::mat4(1.0f), position);
             planet.body.modelMatrix = glm::scale(planet.body.modelMatrix, glm::vec3(planet.body.radius));
+
+            for (Moon& moon : planet.moons){
+                moon.orbitalAngle += glm::radians(moon.orbitSpeedDegrees) * deltaTimeSeconds;
+                const glm::vec3 moonPosition(
+                    position.x + moon.orbitRadius * std::cos(moon.orbitalAngle),
+                    position.y,
+                    position.z + moon.orbitRadius * std::sin(moon.orbitalAngle)
+                );
+                moon.body.modelMatrix = glm::translate(glm::mat4(1.0f), moonPosition);
+                moon.body.modelMatrix = glm::scale(moon.body.modelMatrix, glm::vec3(moon.body.radius));
+            }
         }
     }
 

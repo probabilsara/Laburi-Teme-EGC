@@ -13,12 +13,21 @@ namespace tema2
         float radius;
     };
 
+    struct Moon
+    {
+        CelestialBody body;
+        float orbitRadius;
+        float orbitSpeedDegrees;
+        float orbitalAngle;
+    };
+
     struct Planet
     {
         CelestialBody body;
         float orbitRadius;
         float orbitSpeedDegrees;
         float orbitalAngle;
+        std::vector<Moon> moons;
     };
 
     class SolarSystem
