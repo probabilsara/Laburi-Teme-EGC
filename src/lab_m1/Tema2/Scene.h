@@ -59,7 +59,8 @@ namespace tema2
         void UpdateSpectatorCamera();
         void StartSpectatorMode();
         void RestartGame();
-        void ResolvePlayerCollision(const glm::vec3& position, float radius, float damage, int contactId, std::set<int>& currentContacts);
+        void ResolvePlayerCollision(const glm::vec3& position, float radius, float damage, int contactId, std::set<int>& currentContacts,
+            const glm::vec3& surfaceVelocity = glm::vec3(0.0f));
         void ResolveAsteroidShipCollisions();
         void UpdateProjectiles(float deltaTimeSeconds);
         void SpawnAsteroidParticles(const glm::vec3& impactPosition, Mesh* fragmentMesh);

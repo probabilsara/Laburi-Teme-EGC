@@ -87,6 +87,14 @@ namespace tema2
         yawAngle = angle;
     }
 
+    void SpaceShip::BounceFromSurface(const glm::vec3& surfaceNormal, const glm::vec3& surfaceVelocity){
+        const glm::vec3 relativeVelocity = velocity - surfaceVelocity;
+        const float velocityAlongNormal = glm::dot(relativeVelocity, surfaceNormal);
+        if (velocityAlongNormal < 0.0f){
+            velocity -= 2.0f * velocityAlongNormal * surfaceNormal;
+        }
+    }
+
     void SpaceShip::ApplyDamage(float damage){
         durability -= damage;
         if (durability < 0.0f){

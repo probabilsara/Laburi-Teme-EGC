@@ -31,6 +31,7 @@ namespace tema2
         void RotateYaw(float angle);
         void SetPosition(const glm::vec3& position);
         void SetYawAngle(float angle);
+        void BounceFromSurface(const glm::vec3& surfaceNormal, const glm::vec3& surfaceVelocity = glm::vec3(0.0f));
         void ApplyDamage(float damage);
         void Reset();
         glm::vec3 GetPosition() const;

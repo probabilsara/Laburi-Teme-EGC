@@ -121,7 +121,7 @@ namespace tema2
             for (size_t i = 0; i < asteroids.size() && spaceShip.IsAlive(); ++i){
                 Asteroid& asteroid = asteroids[i];
                 if (!asteroid.isDying && !asteroid.isDestroyed){
-                    ResolvePlayerCollision(asteroid.position, asteroid.radius, 10.0f, 20000 + static_cast<int>(i), currentContacts);
+                    ResolvePlayerCollision(asteroid.position, asteroid.radius, 10.0f, 20000 + static_cast<int>(i), currentContacts, asteroid.velocity);
                 }
             }
 
@@ -130,7 +130,7 @@ namespace tema2
                 const AutonomousShip& ship = ships[i];
                 if (!ship.isDying && !ship.isDestroyed){
                     ResolvePlayerCollision(ship.ship.GetPosition(), ship.ship.GetCollisionRadius(), 5.0f,
-                        30000 + static_cast<int>(i), currentContacts);
+                        30000 + static_cast<int>(i), currentContacts, ship.velocity);
                 }
             }
             playerContacts.swap(currentContacts);
@@ -274,7 +274,8 @@ namespace tema2
         UpdateFollowCamera();
     }
 
-    void Scene::ResolvePlayerCollision(const glm::vec3& position, float radius, float damage, int contactId, set<int>& currentContacts){
+    void Scene::ResolvePlayerCollision(const glm::vec3& position, float radius, float damage, int contactId,
+        set<int>& currentContacts, const glm::vec3& surfaceVelocity){
         const glm::vec3 shipPosition = spaceShip.GetPosition();
         glm::vec3 separation = shipPosition - position;
         const float distance = glm::length(separation);
@@ -294,6 +295,7 @@ namespace tema2
                 normal = separation / distance;
             }
             spaceShip.SetPosition(position + normal * (minimumDistance + 0.001f));
+            spaceShip.BounceFromSurface(normal, surfaceVelocity);
         }
 
         if (!continuingContact){
@@ -334,14 +336,11 @@ namespace tema2
                     normal = horizontalSeparation / horizontalDistance;
                 }
                 const float overlap = minimumHorizontalDistance - horizontalDistance + 0.001f;
-                asteroid.position -= normal * (overlap * 0.5f);
-                ship.ship.SetPosition(ship.ship.GetPosition() + normal * (overlap * 0.5f));
+                asteroid.position -= normal * overlap;
 
-                const float relativeVelocity = glm::dot(asteroid.velocity - ship.velocity, normal);
-                if (relativeVelocity > 0.0f){
-                    asteroid.velocity -= relativeVelocity * normal;
-                    ship.velocity += relativeVelocity * normal;
-                    ship.ship.SetYawAngle(atan2(ship.velocity.x, ship.velocity.z));
+                const float velocityTowardShip = glm::dot(asteroid.velocity - ship.velocity, normal);
+                if (velocityTowardShip > 0.0f){
+                    asteroid.velocity -= 2.0f * velocityTowardShip * normal;
                 }
             }
         }
