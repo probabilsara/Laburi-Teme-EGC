@@ -10,7 +10,7 @@ namespace
 {
     const float mapMinimum = -100.0f;
     const float mapMaximum = 100.0f;
-    const unsigned int asteroidCount = 50;
+    const unsigned int asteroidCount = 150;
     const float destructionDuration = 0.5f;
     const glm::vec3 playerSpawn(0.0f, 0.0f, 14.0f);
 }

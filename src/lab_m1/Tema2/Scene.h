@@ -9,6 +9,7 @@
 #include "lab_m1/Tema2/SpaceShip.h"
 
 #include <set>
+#include <random>
 #include <vector>
 
 namespace tema2
@@ -29,11 +30,24 @@ namespace tema2
             float distanceTravelled;
         };
 
+        struct Particle
+        {
+            Mesh* mesh;
+            glm::vec3 position;
+            glm::vec3 velocity;
+            float initialRadius;
+            float radius;
+            float lifetime;
+            float lifetimeRemaining;
+        };
+
         SolarSystem solarSystem;
         AsteroidField asteroidField;
         AutonomousShips autonomousShips;
         SpaceShip spaceShip;
         std::vector<Projectile> projectiles;
+        std::vector<Particle> particles;
+        std::mt19937 particleGenerator;
         std::set<int> playerContacts;
         gfxc::TextRenderer* textRenderer;
         bool spectatorMode;
@@ -48,6 +62,8 @@ namespace tema2
         void ResolvePlayerCollision(const glm::vec3& position, float radius, float damage, int contactId, std::set<int>& currentContacts);
         void ResolveAsteroidShipCollisions();
         void UpdateProjectiles(float deltaTimeSeconds);
+        void SpawnAsteroidParticles(const glm::vec3& impactPosition, Mesh* fragmentMesh);
+        void UpdateParticles(float deltaTimeSeconds);
         void DrawHUD();
         void FireProjectile();
         void FrameStart() override;
