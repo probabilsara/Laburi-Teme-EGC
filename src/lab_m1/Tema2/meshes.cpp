@@ -83,6 +83,28 @@ Mesh* tema2Meshes::CreateSphere(const std::string &name, float radius, glm::vec3
     return sphere;
 }
 
+Mesh* tema2Meshes::CreateRing(const std::string& name, float innerRadius, float outerRadius, const glm::vec3& color, unsigned int segments){
+    std::vector<VertexFormat> vertices;
+    std::vector<unsigned int> indices;
+    vertices.reserve((segments + 1) * 2);
+    indices.reserve((segments + 1) * 2);
+
+    for (unsigned int i = 0; i <= segments; ++i){
+        const float angle = 2.0f * glm::pi<float>() * static_cast<float>(i) / segments;
+        const float cosine = std::cos(angle);
+        const float sine = std::sin(angle);
+        vertices.push_back(VertexFormat(glm::vec3(outerRadius * cosine, 0.0f, outerRadius * sine), color, glm::vec3(0.0f, 1.0f, 0.0f)));
+        vertices.push_back(VertexFormat(glm::vec3(innerRadius * cosine, 0.0f, innerRadius * sine), color, glm::vec3(0.0f, 1.0f, 0.0f)));
+        indices.push_back(i * 2);
+        indices.push_back(i * 2 + 1);
+    }
+
+    Mesh* ring = new Mesh(name);
+    ring->InitFromData(vertices, indices);
+    ring->SetDrawMode(GL_TRIANGLE_STRIP);
+    return ring;
+}
+
 // Space Ship
 Mesh* tema2Meshes::CreateCuboid(const std::string& name, const glm::vec3& color){
     const glm::vec3 corners[] =

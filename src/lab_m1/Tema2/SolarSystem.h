@@ -24,6 +24,7 @@ namespace tema2
     struct Planet
     {
         CelestialBody body;
+        Mesh* ringMesh;
         float orbitRadius;
         float orbitSpeedDegrees;
         float orbitalAngle;

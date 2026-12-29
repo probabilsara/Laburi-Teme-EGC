@@ -124,6 +124,14 @@ namespace tema2
 
         for (const Planet& planet : solarSystem.GetPlanets()){
             RenderMesh(planet.body.mesh, shaders["VertexColor"], planet.body.modelMatrix);
+            if (planet.ringMesh != nullptr){
+                const GLboolean cullingWasEnabled = glIsEnabled(GL_CULL_FACE);
+                glDisable(GL_CULL_FACE);
+                RenderMesh(planet.ringMesh, shaders["VertexColor"], planet.body.modelMatrix);
+                if (cullingWasEnabled){
+                    glEnable(GL_CULL_FACE);
+                }
+            }
             for (const Moon& moon : planet.moons){
                 RenderMesh(moon.body.mesh, shaders["VertexColor"], moon.body.modelMatrix);
             }

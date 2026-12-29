@@ -24,13 +24,13 @@ namespace tema2
 
         const PlanetConfig planetConfigs[] =
         {
-            {"Mercury", 0.22f, 2.6f, 28.0f, glm::vec3(0.62f, 0.60f, 0.58f)},
-            {"Venus", 0.32f, 3.8f, 22.0f, glm::vec3(0.91f, 0.70f, 0.38f)},
-            {"Earth", 0.35f, 5.0f, 18.0f, glm::vec3(0.15f, 0.45f, 0.95f)},
-            {"Mars", 0.27f, 6.2f, 14.0f, glm::vec3(0.83f, 0.25f, 0.13f)},
-            {"Jupiter", 0.90f, 8.0f, 10.0f, glm::vec3(0.73f, 0.43f, 0.22f)},
-            {"Saturn", 0.75f, 9.9f, 7.0f, glm::vec3(0.84f, 0.73f, 0.49f)},
-            {"Uranus", 0.58f, 11.7f, 5.0f, glm::vec3(0.40f, 0.80f, 0.85f)}
+            {"Mercury", 0.22f, 2.6f, 28.0f, glm::vec3(99.0f, 99.0f, 99.0f) / 255.0f},
+            {"Venus", 0.32f, 3.8f, 22.0f, glm::vec3(255.0f, 141.0f, 0.0f) / 255.0f},
+            {"Earth", 0.35f, 5.0f, 18.0f, glm::vec3(167.0f, 206.0f, 221.0f) / 255.0f},
+            {"Mars", 0.27f, 6.2f, 14.0f, glm::vec3(255.0f, 77.0f, 4.0f) / 255.0f},
+            {"Jupiter", 0.90f, 8.0f, 10.0f, glm::vec3(244.0f, 128.0f, 32.0f) / 255.0f},
+            {"Saturn", 0.75f, 9.9f, 7.0f, glm::vec3(140.0f, 110.0f, 82.0f) / 255.0f},
+            {"Uranus", 0.58f, 11.7f, 5.0f, glm::vec3(105.0f, 163.0f, 181.0f) / 255.0f}
         };
 
         const unsigned int planetCount = sizeof(planetConfigs) / sizeof(planetConfigs[0]);
@@ -41,6 +41,7 @@ namespace tema2
             planet.body.mesh = ::tema2Meshes::CreateSphere(planetConfigs[i].name, 1.0f, planetConfigs[i].color, 2);
             planet.body.radius = planetConfigs[i].radius;
             planet.body.modelMatrix = glm::mat4(1.0f);
+            planet.ringMesh = nullptr;
             planet.orbitRadius = planetConfigs[i].orbitRadius;
             planet.orbitSpeedDegrees = planetConfigs[i].orbitSpeedDegrees;
             planet.orbitalAngle = 2.0f * glm::pi<float>() * static_cast<float>(i) / planetCount;
@@ -52,6 +53,16 @@ namespace tema2
             moon.orbitSpeedDegrees = 75.0f + 5.0f * static_cast<float>(i);
             moon.orbitalAngle = glm::pi<float>() * static_cast<float>(i) / planetCount;
             planet.moons.push_back(moon);
+
+            if (std::string(planetConfigs[i].name) == "Saturn"){
+                planet.ringMesh = ::tema2Meshes::CreateRing(
+                    "saturnRing",
+                    1.35f,
+                    2.35f,
+                    glm::vec3(162.0f, 137.0f, 115.0f) / 255.0f,
+                    96
+                );
+            }
 
             planets.push_back(planet);
         }
