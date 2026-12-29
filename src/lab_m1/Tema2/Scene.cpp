@@ -59,6 +59,23 @@ namespace tema2
         spaceShip.Init();
         meshes["projectile"] = ::tema2Meshes::CreateSphere("projectile", projectileRadius, glm::vec3(1.0f, 0.9f, 0.2f), 1);
 
+        const vector<VertexFormat> backgroundVertices =
+        {
+            VertexFormat(glm::vec3(-1.0f, -1.0f, 0.0f)),
+            VertexFormat(glm::vec3(1.0f, -1.0f, 0.0f)),
+            VertexFormat(glm::vec3(1.0f, 1.0f, 0.0f)),
+            VertexFormat(glm::vec3(-1.0f, 1.0f, 0.0f))
+        };
+        const vector<unsigned int> backgroundIndices = { 0, 1, 2, 0, 2, 3 };
+        meshes["background"] = new Mesh("background");
+        meshes["background"]->InitFromData(backgroundVertices, backgroundIndices);
+
+        Shader* backgroundShader = new Shader("BackgroundGradient");
+        backgroundShader->AddShader(PATH_JOIN(window->props.selfDir, SOURCE_PATH::M1, "Tema2", "shaders", "BackgroundGradient.VS.glsl"), GL_VERTEX_SHADER);
+        backgroundShader->AddShader(PATH_JOIN(window->props.selfDir, SOURCE_PATH::M1, "Tema2", "shaders", "BackgroundGradient.FS.glsl"), GL_FRAGMENT_SHADER);
+        backgroundShader->CreateAndLink();
+        shaders[backgroundShader->GetName()] = backgroundShader;
+
         Shader* asteroidShader = new Shader("AsteroidDeformation");
         asteroidShader->AddShader(PATH_JOIN(window->props.selfDir, SOURCE_PATH::M1, "Tema2", "shaders", "AsteroidDeformation.VS.glsl"), GL_VERTEX_SHADER);
         asteroidShader->AddShader(PATH_JOIN(window->props.selfDir, SOURCE_PATH::M1, "Tema2", "shaders", "AsteroidDeformation.FS.glsl"), GL_FRAGMENT_SHADER);
@@ -127,6 +144,18 @@ namespace tema2
             UpdateSpectatorCamera();
         } else {
             UpdateFollowCamera();
+        }
+
+        const GLboolean depthTestWasEnabled = glIsEnabled(GL_DEPTH_TEST);
+        const GLboolean cullingWasEnabled = glIsEnabled(GL_CULL_FACE);
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
+        RenderMesh(meshes["background"], shaders["BackgroundGradient"], glm::mat4(1.0f));
+        if (depthTestWasEnabled){
+            glEnable(GL_DEPTH_TEST);
+        }
+        if (cullingWasEnabled){
+            glEnable(GL_CULL_FACE);
         }
 
         const CelestialBody& sun = solarSystem.GetSun();
