@@ -31,16 +31,21 @@ namespace tema2
         void RotateYaw(float angle);
         void SetPosition(const glm::vec3& position);
         void SetYawAngle(float angle);
+        void ApplyDamage(float damage);
         void Reset();
         glm::vec3 GetPosition() const;
         glm::vec3 GetForward() const;
         glm::vec3 GetMuzzlePosition() const;
         glm::mat4 GetModelMatrix() const;
+        float GetCollisionRadius() const;
+        float GetDurability() const;
+        bool IsAlive() const;
         const std::vector<SpaceShipPart>& GetParts() const;
 
     private:
         std::vector<SpaceShipPart> parts;
         glm::vec3 position;
         float yawAngle;
+        float durability;
     };
 }

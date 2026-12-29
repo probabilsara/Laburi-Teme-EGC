@@ -11,6 +11,8 @@ namespace
     const float mapMinimum = -100.0f;
     const float mapMaximum = 100.0f;
     const unsigned int asteroidCount = 50;
+    const float destructionDuration = 0.5f;
+    const glm::vec3 playerSpawn(0.0f, 0.0f, 14.0f);
 }
 
 namespace tema2
@@ -42,11 +44,23 @@ namespace tema2
                     positionDistribution(generator)
                 );
                 clearPosition = glm::length(asteroid.position - sunPosition) >= asteroid.radius + sun.radius + 1.0f;
+                clearPosition = clearPosition && glm::length(asteroid.position - playerSpawn) >= asteroid.radius + 3.0f;
 
                 for (const Planet& planet : planets){
                     const glm::vec3 planetPosition(planet.body.modelMatrix[3]);
                     if (glm::length(asteroid.position - planetPosition) < asteroid.radius + planet.body.radius + 1.0f){
                         clearPosition = false;
+                        break;
+                    }
+
+                    for (const Moon& moon : planet.moons){
+                        const glm::vec3 moonPosition(moon.body.modelMatrix[3]);
+                        if (glm::length(asteroid.position - moonPosition) < asteroid.radius + moon.body.radius + 1.0f){
+                            clearPosition = false;
+                            break;
+                        }
+                    }
+                    if (!clearPosition){
                         break;
                     }
                 }
@@ -68,6 +82,12 @@ namespace tema2
                 velocity = glm::vec3(1.0f, 0.0f, 0.0f);
             }
             asteroid.velocity = glm::normalize(velocity) * speedDistribution(generator);
+            asteroid.initialPosition = asteroid.position;
+            asteroid.initialVelocity = asteroid.velocity;
+            asteroid.initialRadius = asteroid.radius;
+            asteroid.destructionTimeRemaining = 0.0f;
+            asteroid.isDying = false;
+            asteroid.isDestroyed = false;
 
             const float color = colorDistribution(generator);
             const glm::vec3 asteroidColor(
@@ -80,8 +100,31 @@ namespace tema2
         }
     }
 
+    void AsteroidField::Reset(){
+        for (Asteroid& asteroid : asteroids){
+            asteroid.position = asteroid.initialPosition;
+            asteroid.velocity = asteroid.initialVelocity;
+            asteroid.radius = asteroid.initialRadius;
+            asteroid.destructionTimeRemaining = 0.0f;
+            asteroid.isDying = false;
+            asteroid.isDestroyed = false;
+        }
+    }
+
     void AsteroidField::Update(float deltaTimeSeconds, const SolarSystem& solarSystem){
         for (Asteroid& asteroid : asteroids){
+            if (asteroid.isDestroyed){
+                continue;
+            }
+            if (asteroid.isDying){
+                asteroid.destructionTimeRemaining -= deltaTimeSeconds;
+                asteroid.radius = asteroid.initialRadius * glm::max(asteroid.destructionTimeRemaining / destructionDuration, 0.0f);
+                if (asteroid.destructionTimeRemaining <= 0.0f){
+                    asteroid.isDestroyed = true;
+                }
+                continue;
+            }
+
             asteroid.position += asteroid.velocity * deltaTimeSeconds;
             ResolveBoundaryCollision(asteroid);
 
@@ -90,22 +133,45 @@ namespace tema2
 
             for (const Planet& planet : solarSystem.GetPlanets()){
                 ResolveStaticCollision(asteroid, glm::vec3(planet.body.modelMatrix[3]), planet.body.radius);
+                for (const Moon& moon : planet.moons){
+                    ResolveStaticCollision(asteroid, glm::vec3(moon.body.modelMatrix[3]), moon.body.radius);
+                }
             }
         }
 
         for (size_t i = 0; i < asteroids.size(); ++i){
+            if (asteroids[i].isDying || asteroids[i].isDestroyed){
+                continue;
+            }
             for (size_t j = i + 1; j < asteroids.size(); ++j){
+                if (asteroids[j].isDying || asteroids[j].isDestroyed){
+                    continue;
+                }
                 ResolveAsteroidCollision(asteroids[i], asteroids[j]);
             }
         }
 
         for (Asteroid& asteroid : asteroids){
-            ResolveBoundaryCollision(asteroid);
+            if (!asteroid.isDying && !asteroid.isDestroyed){
+                ResolveBoundaryCollision(asteroid);
+            }
         }
     }
 
     const std::vector<Asteroid>& AsteroidField::GetAsteroids() const{
         return asteroids;
+    }
+
+    std::vector<Asteroid>& AsteroidField::GetAsteroids(){
+        return asteroids;
+    }
+
+    void AsteroidField::BeginDestruction(Asteroid& asteroid){
+        if (asteroid.isDying || asteroid.isDestroyed){
+            return;
+        }
+        asteroid.isDying = true;
+        asteroid.destructionTimeRemaining = destructionDuration;
     }
 
     void AsteroidField::ResolveBoundaryCollision(Asteroid& asteroid){

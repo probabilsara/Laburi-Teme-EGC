@@ -13,14 +13,23 @@ namespace tema2
         glm::vec3 position;
         glm::vec3 velocity;
         float radius;
+        glm::vec3 initialPosition;
+        glm::vec3 initialVelocity;
+        float initialRadius;
+        float destructionTimeRemaining;
+        bool isDying;
+        bool isDestroyed;
     };
 
     class AsteroidField
     {
     public:
         void Init(const SolarSystem& solarSystem);
+        void Reset();
         void Update(float deltaTimeSeconds, const SolarSystem& solarSystem);
         const std::vector<Asteroid>& GetAsteroids() const;
+        std::vector<Asteroid>& GetAsteroids();
+        void BeginDestruction(Asteroid& asteroid);
 
     private:
         std::vector<Asteroid> asteroids;

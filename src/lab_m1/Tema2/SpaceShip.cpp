@@ -11,7 +11,7 @@ static glm::mat4 CreatePartTransform(const glm::vec3& position, const glm::vec3&
 
 namespace tema2
 {
-    SpaceShip::SpaceShip() : position(0.0f, 0.0f, 14.0f), yawAngle(glm::pi<float>()){
+    SpaceShip::SpaceShip() : position(0.0f, 0.0f, 14.0f), yawAngle(glm::pi<float>()), durability(100.0f){
     }
 
     void SpaceShip::Init(){
@@ -29,6 +29,7 @@ namespace tema2
         parts.clear();
         position = initialPosition;
         yawAngle = glm::pi<float>();
+        durability = 100.0f;
 
         Mesh* body = ::tema2Meshes::CreateCuboid(meshPrefix + "Body", colors.body);
         Mesh* cockpit = ::tema2Meshes::CreateHemisphere(meshPrefix + "Cockpit", colors.cockpit);
@@ -66,9 +67,17 @@ namespace tema2
         yawAngle = angle;
     }
 
+    void SpaceShip::ApplyDamage(float damage){
+        durability -= damage;
+        if (durability < 0.0f){
+            durability = 0.0f;
+        }
+    }
+
     void SpaceShip::Reset(){
         position = glm::vec3(0.0f, 0.0f, 14.0f);
         yawAngle = glm::pi<float>();
+        durability = 100.0f;
     }
 
     const std::vector<SpaceShipPart>& SpaceShip::GetParts() const{
@@ -84,11 +93,23 @@ namespace tema2
     }
 
     glm::vec3 SpaceShip::GetMuzzlePosition() const{
-        return position + GetForward() * 1.25f;
+        return position + GetForward() * 2.15f;
     }
 
     glm::mat4 SpaceShip::GetModelMatrix() const{
         glm::mat4 modelMatrix = glm::translate(glm::mat4(1.0f), position);
         return glm::rotate(modelMatrix, yawAngle, glm::vec3(0.0f, 1.0f, 0.0f));
+    }
+
+    float SpaceShip::GetCollisionRadius() const{
+        return 2.0f;
+    }
+
+    float SpaceShip::GetDurability() const{
+        return durability;
+    }
+
+    bool SpaceShip::IsAlive() const{
+        return durability > 0.0f;
     }
 }

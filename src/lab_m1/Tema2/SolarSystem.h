@@ -34,6 +34,7 @@ namespace tema2
     {
     public:
         void Init();
+        void Reset();
         void Update(float deltaTimeSeconds);
 
         const CelestialBody& GetSun() const;

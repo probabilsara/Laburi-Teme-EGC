@@ -1,12 +1,15 @@
 #pragma once
 
-#include <vector>
 
 #include "components/simple_scene.h"
+#include "components/text_renderer.h"
 #include "lab_m1/Tema2/AsteroidField.h"
 #include "lab_m1/Tema2/AutonomousShips.h"
 #include "lab_m1/Tema2/SolarSystem.h"
 #include "lab_m1/Tema2/SpaceShip.h"
+
+#include <set>
+#include <vector>
 
 namespace tema2
 {
@@ -31,8 +34,21 @@ namespace tema2
         AutonomousShips autonomousShips;
         SpaceShip spaceShip;
         std::vector<Projectile> projectiles;
+        std::set<int> playerContacts;
+        gfxc::TextRenderer* textRenderer;
+        bool spectatorMode;
+        glm::vec3 spectatorPosition;
+        float spectatorYaw;
+        float spectatorPitch;
 
         void UpdateFollowCamera();
+        void UpdateSpectatorCamera();
+        void StartSpectatorMode();
+        void RestartGame();
+        void ResolvePlayerCollision(const glm::vec3& position, float radius, float damage, int contactId, std::set<int>& currentContacts);
+        void ResolveAsteroidShipCollisions();
+        void UpdateProjectiles(float deltaTimeSeconds);
+        void DrawHUD();
         void FireProjectile();
         void FrameStart() override;
         void Update(float deltaTimeSeconds) override;

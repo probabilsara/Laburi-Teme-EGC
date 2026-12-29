@@ -1,14 +1,52 @@
 #include "lab_m1/Tema2/Scene.h"
 #include "lab_m1/Tema2/meshes.h"
 
-namespace tema2
+#include <cmath>
+#include <string>
+
+namespace
 {
-    Scene::Scene()
-    {
+    const float projectileRadius = 0.12f;
+    const float projectileSpeed = 20.0f;
+    const float projectileMaxDistance = 80.0f;
+    const float playerContactHysteresis = 0.25f;
+    const float destructionDuration = 0.5f;
+
+    bool SegmentIntersectsSphere(const glm::vec3& start, const glm::vec3& end, const glm::vec3& center, float radius, float& time){
+        const glm::vec3 segment = end - start;
+        const glm::vec3 offset = start - center;
+        const float segmentLengthSquared = glm::dot(segment, segment);
+        const float constant = glm::dot(offset, offset) - radius * radius;
+        if (constant <= 0.0f){
+            time = 0.0f;
+            return true;
+        }
+        if (segmentLengthSquared <= 0.000001f){
+            return false;
+        }
+
+        const float linear = glm::dot(offset, segment);
+        const float discriminant = linear * linear - segmentLengthSquared * constant;
+        if (discriminant < 0.0f){
+            return false;
+        }
+
+        time = (-linear - std::sqrt(discriminant)) / segmentLengthSquared;
+        return time >= 0.0f && time <= 1.0f;
     }
 
-    Scene::~Scene()
-    {
+    glm::vec3 GetBodyPosition(const tema2::CelestialBody& body){
+        return glm::vec3(body.modelMatrix[3]);
+    }
+}
+
+namespace tema2
+{
+    Scene::Scene() : textRenderer(nullptr), spectatorMode(false), spectatorPosition(0.0f), spectatorYaw(0.0f), spectatorPitch(0.0f){
+    }
+
+    Scene::~Scene(){
+        delete textRenderer;
     }
 
     void Scene::Init(){
@@ -16,7 +54,12 @@ namespace tema2
         asteroidField.Init(solarSystem);
         autonomousShips.Init();
         spaceShip.Init();
-        meshes["projectile"] = ::tema2Meshes::CreateSphere("projectile", 0.12f, glm::vec3(1.0f, 0.9f, 0.2f), 1);
+        meshes["projectile"] = ::tema2Meshes::CreateSphere("projectile", projectileRadius, glm::vec3(1.0f, 0.9f, 0.2f), 1);
+
+        const glm::ivec2 resolution = window->GetResolution();
+        textRenderer = new gfxc::TextRenderer(window->props.selfDir, resolution.x, resolution.y);
+        textRenderer->Load(PATH_JOIN(window->props.selfDir, RESOURCE_PATH::FONTS, "Hack-Bold.ttf"), 18);
+
         UpdateFollowCamera();
     }
 
@@ -32,20 +75,48 @@ namespace tema2
         solarSystem.Update(deltaTimeSeconds);
         asteroidField.Update(deltaTimeSeconds, solarSystem);
         autonomousShips.Update(deltaTimeSeconds);
-        UpdateFollowCamera();
+        ResolveAsteroidShipCollisions();
 
-        const float projectileSpeed = 20.0f;
-        const float projectileMaxDistance = 80.0f;
-        for (size_t i = 0; i < projectiles.size();){
-            Projectile& projectile = projectiles[i];
-            const float distance = projectileSpeed * deltaTimeSeconds;
-            projectile.position += projectile.direction * distance;
-            projectile.distanceTravelled += distance;
-            if (projectile.distanceTravelled >= projectileMaxDistance){
-                projectiles.erase(projectiles.begin() + i);
-            } else {
-                ++i;
+        if (spaceShip.IsAlive()){
+            std::set<int> currentContacts;
+            const CelestialBody& sun = solarSystem.GetSun();
+            ResolvePlayerCollision(GetBodyPosition(sun), sun.radius, 20.0f, 1, currentContacts);
+
+            for (size_t i = 0; i < solarSystem.GetPlanets().size() && spaceShip.IsAlive(); ++i){
+                const Planet& planet = solarSystem.GetPlanets()[i];
+                ResolvePlayerCollision(GetBodyPosition(planet.body), planet.body.radius, 15.0f, 100 + static_cast<int>(i), currentContacts);
+                for (size_t j = 0; j < planet.moons.size() && spaceShip.IsAlive(); ++j){
+                    ResolvePlayerCollision(GetBodyPosition(planet.moons[j].body), planet.moons[j].body.radius, 15.0f,
+                        10000 + static_cast<int>(i * 100 + j), currentContacts);
+                }
             }
+
+            std::vector<Asteroid>& asteroids = asteroidField.GetAsteroids();
+            for (size_t i = 0; i < asteroids.size() && spaceShip.IsAlive(); ++i){
+                Asteroid& asteroid = asteroids[i];
+                if (!asteroid.isDying && !asteroid.isDestroyed){
+                    ResolvePlayerCollision(asteroid.position, asteroid.radius, 10.0f, 20000 + static_cast<int>(i), currentContacts);
+                }
+            }
+
+            const std::vector<AutonomousShip>& ships = autonomousShips.GetShips();
+            for (size_t i = 0; i < ships.size() && spaceShip.IsAlive(); ++i){
+                const AutonomousShip& ship = ships[i];
+                if (!ship.isDying && !ship.isDestroyed){
+                    ResolvePlayerCollision(ship.ship.GetPosition(), ship.ship.GetCollisionRadius(), 5.0f,
+                        30000 + static_cast<int>(i), currentContacts);
+                }
+            }
+            playerContacts.swap(currentContacts);
+        } else {
+            playerContacts.clear();
+        }
+
+        UpdateProjectiles(deltaTimeSeconds);
+        if (spectatorMode){
+            UpdateSpectatorCamera();
+        } else {
+            UpdateFollowCamera();
         }
 
         const CelestialBody& sun = solarSystem.GetSun();
@@ -59,21 +130,33 @@ namespace tema2
         }
 
         for (const Asteroid& asteroid : asteroidField.GetAsteroids()){
+            if (asteroid.isDestroyed){
+                continue;
+            }
             glm::mat4 asteroidModelMatrix = glm::translate(glm::mat4(1.0f), asteroid.position);
             asteroidModelMatrix = glm::scale(asteroidModelMatrix, glm::vec3(asteroid.radius));
             RenderMesh(asteroid.mesh, shaders["VertexColor"], asteroidModelMatrix);
         }
 
         for (const AutonomousShip& ship : autonomousShips.GetShips()){
-            const glm::mat4 shipModelMatrix = ship.ship.GetModelMatrix();
+            if (ship.isDestroyed){
+                continue;
+            }
+            glm::mat4 shipModelMatrix = ship.ship.GetModelMatrix();
+            if (ship.isDying){
+                const float scale = glm::clamp(ship.destructionTimeRemaining / destructionDuration, 0.0f, 1.0f);
+                shipModelMatrix = glm::scale(shipModelMatrix, glm::vec3(scale));
+            }
             for (const SpaceShipPart& part : ship.ship.GetParts()){
                 RenderMesh(part.mesh, shaders["VertexColor"], shipModelMatrix * part.localModelMatrix);
             }
         }
 
-        const glm::mat4 shipModelMatrix = spaceShip.GetModelMatrix();
-        for (const SpaceShipPart& part : spaceShip.GetParts()){
-            RenderMesh(part.mesh, shaders["VertexColor"], shipModelMatrix * part.localModelMatrix);
+        if (spaceShip.IsAlive()){
+            const glm::mat4 shipModelMatrix = spaceShip.GetModelMatrix();
+            for (const SpaceShipPart& part : spaceShip.GetParts()){
+                RenderMesh(part.mesh, shaders["VertexColor"], shipModelMatrix * part.localModelMatrix);
+            }
         }
 
         for (const Projectile& projectile : projectiles){
@@ -83,6 +166,9 @@ namespace tema2
     }
 
     void Scene::UpdateFollowCamera(){
+        if (spectatorMode){
+            return;
+        }
         const glm::vec3 shipPosition = spaceShip.GetPosition();
         const glm::vec3 shipForward = spaceShip.GetForward();
         const glm::vec3 cameraPosition = shipPosition - shipForward * 6.0f + glm::vec3(0.0f, 5.0f, 0.0f);
@@ -93,15 +179,252 @@ namespace tema2
         GetSceneCamera()->SetRotation(glm::quat_cast(glm::inverse(viewMatrix)));
     }
 
-    void Scene::FrameEnd(){
-        // DrawCoordinateSystem();
+    void Scene::UpdateSpectatorCamera(){
+        const glm::vec3 forward(
+            std::cos(spectatorPitch) * std::sin(spectatorYaw),
+            std::sin(spectatorPitch),
+            std::cos(spectatorPitch) * std::cos(spectatorYaw)
+        );
+        const glm::mat4 viewMatrix = glm::lookAt(spectatorPosition, spectatorPosition + forward, glm::vec3(0.0f, 1.0f, 0.0f));
+        GetSceneCamera()->SetPosition(spectatorPosition);
+        GetSceneCamera()->SetRotation(glm::quat_cast(glm::inverse(viewMatrix)));
+    }
+
+    void Scene::StartSpectatorMode(){
+        spectatorMode = true;
+        const glm::vec3 forward = spaceShip.GetForward();
+        spectatorYaw = std::atan2(forward.x, forward.z);
+        spectatorPitch = 0.0f;
+        spectatorPosition = spaceShip.GetPosition() - forward * 6.0f + glm::vec3(0.0f, 5.0f, 0.0f);
+        UpdateSpectatorCamera();
+    }
+
+    void Scene::RestartGame(){
+        solarSystem.Reset();
+        asteroidField.Reset();
+        autonomousShips.Reset();
+        spaceShip.Reset();
+        projectiles.clear();
+        playerContacts.clear();
+        spectatorMode = false;
+        UpdateFollowCamera();
+    }
+
+    void Scene::ResolvePlayerCollision(const glm::vec3& position, float radius, float damage, int contactId, std::set<int>& currentContacts){
+        const glm::vec3 shipPosition = spaceShip.GetPosition();
+        glm::vec3 separation = shipPosition - position;
+        const float distance = glm::length(separation);
+        const float minimumDistance = spaceShip.GetCollisionRadius() + radius;
+        const bool overlapping = distance < minimumDistance;
+        const bool continuingContact = playerContacts.find(contactId) != playerContacts.end() &&
+            distance <= minimumDistance + playerContactHysteresis;
+
+        if (!overlapping && !continuingContact){
+            return;
+        }
+
+        currentContacts.insert(contactId);
+        if (overlapping){
+            glm::vec3 normal(1.0f, 0.0f, 0.0f);
+            if (distance > 0.0001f){
+                normal = separation / distance;
+            }
+            spaceShip.SetPosition(position + normal * (minimumDistance + 0.001f));
+        }
+
+        if (!continuingContact){
+            spaceShip.ApplyDamage(damage);
+            if (!spaceShip.IsAlive()){
+                StartSpectatorMode();
+            }
+        }
+    }
+
+    void Scene::ResolveAsteroidShipCollisions(){
+        std::vector<Asteroid>& asteroids = asteroidField.GetAsteroids();
+        std::vector<AutonomousShip>& ships = autonomousShips.GetShips();
+        for (Asteroid& asteroid : asteroids){
+            if (asteroid.isDying || asteroid.isDestroyed){
+                continue;
+            }
+            for (AutonomousShip& ship : ships){
+                if (ship.isDying || ship.isDestroyed){
+                    continue;
+                }
+                const glm::vec3 separation = ship.ship.GetPosition() - asteroid.position;
+                const float minimumDistance = asteroid.radius + ship.ship.GetCollisionRadius();
+                if (std::abs(separation.y) >= minimumDistance){
+                    continue;
+                }
+                const float minimumHorizontalDistance = std::sqrt(
+                    minimumDistance * minimumDistance - separation.y * separation.y
+                );
+                glm::vec3 horizontalSeparation(separation.x, 0.0f, separation.z);
+                const float horizontalDistance = glm::length(horizontalSeparation);
+                if (horizontalDistance >= minimumHorizontalDistance){
+                    continue;
+                }
+
+                glm::vec3 normal(1.0f, 0.0f, 0.0f);
+                if (horizontalDistance > 0.0001f){
+                    normal = horizontalSeparation / horizontalDistance;
+                }
+                const float overlap = minimumHorizontalDistance - horizontalDistance + 0.001f;
+                asteroid.position -= normal * (overlap * 0.5f);
+                ship.ship.SetPosition(ship.ship.GetPosition() + normal * (overlap * 0.5f));
+
+                const float relativeVelocity = glm::dot(asteroid.velocity - ship.velocity, normal);
+                if (relativeVelocity > 0.0f){
+                    asteroid.velocity -= relativeVelocity * normal;
+                    ship.velocity += relativeVelocity * normal;
+                    ship.ship.SetYawAngle(std::atan2(ship.velocity.x, ship.velocity.z));
+                }
+            }
+        }
+    }
+
+    void Scene::UpdateProjectiles(float deltaTimeSeconds){
+        for (size_t i = 0; i < projectiles.size();){
+            Projectile& projectile = projectiles[i];
+            const float stepDistance = glm::min(projectileSpeed * deltaTimeSeconds, projectileMaxDistance - projectile.distanceTravelled);
+            const glm::vec3 endPosition = projectile.position + projectile.direction * stepDistance;
+            float closestTime = 2.0f;
+            int hitType = 0;
+            size_t hitIndex = 0;
+
+            const CelestialBody& sun = solarSystem.GetSun();
+            float hitTime = 0.0f;
+            if (SegmentIntersectsSphere(projectile.position, endPosition, GetBodyPosition(sun), sun.radius + projectileRadius, hitTime) && hitTime < closestTime){
+                closestTime = hitTime;
+                hitType = 1;
+            }
+
+            const std::vector<Planet>& planets = solarSystem.GetPlanets();
+            for (const Planet& planet : planets){
+                if (SegmentIntersectsSphere(projectile.position, endPosition, GetBodyPosition(planet.body), planet.body.radius + projectileRadius, hitTime) && hitTime < closestTime){
+                    closestTime = hitTime;
+                    hitType = 1;
+                }
+                for (const Moon& moon : planet.moons){
+                    if (SegmentIntersectsSphere(projectile.position, endPosition, GetBodyPosition(moon.body), moon.body.radius + projectileRadius, hitTime) && hitTime < closestTime){
+                        closestTime = hitTime;
+                        hitType = 1;
+                    }
+                }
+            }
+
+            std::vector<Asteroid>& asteroids = asteroidField.GetAsteroids();
+            for (size_t j = 0; j < asteroids.size(); ++j){
+                const Asteroid& asteroid = asteroids[j];
+                if (asteroid.isDying || asteroid.isDestroyed){
+                    continue;
+                }
+                if (SegmentIntersectsSphere(projectile.position, endPosition, asteroid.position, asteroid.radius + projectileRadius, hitTime) && hitTime < closestTime){
+                    closestTime = hitTime;
+                    hitType = 2;
+                    hitIndex = j;
+                }
+            }
+
+            const std::vector<AutonomousShip>& ships = autonomousShips.GetShips();
+            for (size_t j = 0; j < ships.size(); ++j){
+                const AutonomousShip& ship = ships[j];
+                if (ship.isDying || ship.isDestroyed){
+                    continue;
+                }
+                if (SegmentIntersectsSphere(projectile.position, endPosition, ship.ship.GetPosition(),
+                    ship.ship.GetCollisionRadius() + projectileRadius, hitTime) && hitTime < closestTime){
+                    closestTime = hitTime;
+                    hitType = 3;
+                    hitIndex = j;
+                }
+            }
+
+            if (hitType != 0){
+                if (hitType == 2){
+                    asteroidField.BeginDestruction(asteroids[hitIndex]);
+                } else if (hitType == 3){
+                    autonomousShips.BeginDestruction(autonomousShips.GetShips()[hitIndex]);
+                }
+                projectiles.erase(projectiles.begin() + i);
+                continue;
+            }
+
+            projectile.position = endPosition;
+            projectile.distanceTravelled += stepDistance;
+            if (projectile.distanceTravelled >= projectileMaxDistance){
+                projectiles.erase(projectiles.begin() + i);
+            } else {
+                ++i;
+            }
+        }
+    }
+
+    void Scene::DrawHUD(){
+        if (textRenderer == nullptr){
+            return;
+        }
+        const std::string durabilityText = "Durability: " + std::to_string(static_cast<int>(std::ceil(spaceShip.GetDurability())));
+        const glm::vec3 durabilityColor = spaceShip.GetDurability() > 50.0f
+            ? glm::vec3(0.45f, 1.0f, 0.45f)
+            : glm::vec3(1.0f, 0.45f, 0.35f);
+        textRenderer->RenderText(durabilityText, 18.0f, 18.0f, 1.0f, durabilityColor);
+        if (spectatorMode){
+            textRenderer->RenderText("Spectator mode - press R to restart", 18.0f, 44.0f, 1.0f, glm::vec3(1.0f));
+        }
     }
 
     void Scene::FireProjectile(){
-        projectiles.push_back({spaceShip.GetMuzzlePosition(), spaceShip.GetForward(), 0.0f});
+        if (spaceShip.IsAlive()){
+            projectiles.push_back({spaceShip.GetMuzzlePosition(), spaceShip.GetForward(), 0.0f});
+        }
+    }
+
+    void Scene::FrameEnd(){
+        DrawHUD();
+        // DrawCoordinateSystem();
     }
 
     void Scene::OnInputUpdate(float deltaTime, int mods){
+        if (spectatorMode){
+            const float spectatorSpeed = 8.0f;
+            const glm::vec3 forward(
+                std::cos(spectatorPitch) * std::sin(spectatorYaw),
+                std::sin(spectatorPitch),
+                std::cos(spectatorPitch) * std::cos(spectatorYaw)
+            );
+            const glm::vec3 right(std::cos(spectatorYaw), 0.0f, -std::sin(spectatorYaw));
+            glm::vec3 direction(0.0f);
+            if (window->KeyHold(GLFW_KEY_W)){
+                direction += forward;
+            }
+            if (window->KeyHold(GLFW_KEY_S)){
+                direction -= forward;
+            }
+            if (window->KeyHold(GLFW_KEY_D)){
+                direction += right;
+            }
+            if (window->KeyHold(GLFW_KEY_A)){
+                direction -= right;
+            }
+            if (window->KeyHold(GLFW_KEY_E) || window->KeyHold(GLFW_KEY_LEFT_SHIFT)){
+                direction.y += 1.0f;
+            }
+            if (window->KeyHold(GLFW_KEY_Q) || window->KeyHold(GLFW_KEY_Z)){
+                direction.y -= 1.0f;
+            }
+            const float length = glm::length(direction);
+            if (length > 1.0f){
+                direction /= length;
+            }
+            spectatorPosition += direction * spectatorSpeed * deltaTime;
+            UpdateSpectatorCamera();
+            return;
+        }
+
+        if (!spaceShip.IsAlive()){
+            return;
+        }
         const float movementSpeed = 5.0f;
         const float rotationSpeed = RADIANS(60.0f);
         glm::vec3 movementInput(0.0f);
@@ -140,34 +463,37 @@ namespace tema2
         if (key == GLFW_KEY_SPACE){
             FireProjectile();
         }
-        if (key == GLFW_KEY_R){
-            spaceShip.Reset();
-            projectiles.clear();
-            UpdateFollowCamera();
+        if (key == GLFW_KEY_R && spectatorMode){
+            RestartGame();
         }
     }
 
     void Scene::OnKeyRelease(int key, int mods){
-
     }
 
     void Scene::OnMouseMove(int mouseX, int mouseY, int deltaX, int deltaY){
-
+        if (!spectatorMode){
+            return;
+        }
+        const float mouseSensitivity = 0.003f;
+        spectatorYaw += deltaX * mouseSensitivity;
+        spectatorPitch -= deltaY * mouseSensitivity;
+        spectatorPitch = glm::clamp(spectatorPitch, -1.5f, 1.5f);
+        UpdateSpectatorCamera();
     }
 
     void Scene::OnMouseBtnPress(int mouseX, int mouseY, int button, int mods){
-
+        if (button == GLFW_MOUSE_BUTTON_LEFT){
+            FireProjectile();
+        }
     }
 
     void Scene::OnMouseBtnRelease(int mouseX, int mouseY, int button, int mods){
-
     }
 
     void Scene::OnMouseScroll(int mouseX, int mouseY, int offsetX, int offsetY){
-
     }
 
     void Scene::OnWindowResize(int width, int height){
-
     }
 }

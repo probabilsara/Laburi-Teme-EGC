@@ -85,6 +85,19 @@ namespace tema2
         }
     }
 
+    void SolarSystem::Reset(){
+        sunRotationAngle = 0.0f;
+        const float planetCount = static_cast<float>(planets.size());
+        for (size_t i = 0; i < planets.size(); ++i){
+            Planet& planet = planets[i];
+            planet.orbitalAngle = 2.0f * glm::pi<float>() * static_cast<float>(i) / planetCount;
+            for (Moon& moon : planet.moons){
+                moon.orbitalAngle = glm::pi<float>() * static_cast<float>(i) / planetCount;
+            }
+        }
+        Update(0.0f);
+    }
+
     const CelestialBody& SolarSystem::GetSun() const{
         return sun;
     }
