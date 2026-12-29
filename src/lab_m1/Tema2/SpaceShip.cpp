@@ -15,12 +15,25 @@ namespace tema2
     }
 
     void SpaceShip::Init(){
-        parts.clear();
+        const SpaceShipColors colors =
+        {
+            glm::vec3(255.0f, 170.0f, 165.0f) / 255.0f,
+            glm::vec3(168.0f, 230.0f, 207.0f) / 255.0f,
+            glm::vec3(255.0f, 139.0f, 148.0f) / 255.0f,
+            glm::vec3(255.0f, 211.0f, 182.0f) / 255.0f
+        };
+        Init(glm::vec3(0.0f, 0.0f, 14.0f), colors, "ship");
+    }
 
-        Mesh* body = ::tema2Meshes::CreateCuboid("ship_body", glm::vec3(0.18f, 0.36f, 0.82f));
-        Mesh* cockpit = ::tema2Meshes::CreateHemisphere("ship_cockpit", glm::vec3(0.30f, 0.82f, 0.94f));
-        Mesh* thruster = ::tema2Meshes::CreateCone("ship_thruster", glm::vec3(0.62f, 0.22f, 0.72f));
-        Mesh* wing = ::tema2Meshes::CreateTriangularPrism("ship_wing", glm::vec3(1.0f, 0.40f, 0.08f));
+    void SpaceShip::Init(const glm::vec3& initialPosition, const SpaceShipColors& colors, const std::string& meshPrefix){
+        parts.clear();
+        position = initialPosition;
+        yawAngle = glm::pi<float>();
+
+        Mesh* body = ::tema2Meshes::CreateCuboid(meshPrefix + "Body", colors.body);
+        Mesh* cockpit = ::tema2Meshes::CreateHemisphere(meshPrefix + "Cockpit", colors.cockpit);
+        Mesh* thruster = ::tema2Meshes::CreateCone(meshPrefix + "Thruster", colors.thruster);
+        Mesh* wing = ::tema2Meshes::CreateTriangularPrism(meshPrefix + "Wing", colors.wing);
 
         parts.push_back({body, CreatePartTransform(glm::vec3(0.0f), glm::vec3(0.75f, 0.42f, 2.0f))});
         parts.push_back({cockpit, CreatePartTransform(glm::vec3(0.0f, 0.21f, 0.78f), glm::vec3(0.34f, 0.34f, 0.34f))});
@@ -43,6 +56,14 @@ namespace tema2
 
     void SpaceShip::RotateYaw(float angle){
         yawAngle += angle;
+    }
+
+    void SpaceShip::SetPosition(const glm::vec3& newPosition){
+        position = newPosition;
+    }
+
+    void SpaceShip::SetYawAngle(float angle){
+        yawAngle = angle;
     }
 
     void SpaceShip::Reset(){

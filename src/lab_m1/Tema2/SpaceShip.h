@@ -1,5 +1,6 @@
 #pragma once
 
+#include <string>
 #include <vector>
 
 #include "core/gpu/mesh.h"
@@ -12,13 +13,24 @@ namespace tema2
         glm::mat4 localModelMatrix;
     };
 
+    struct SpaceShipColors
+    {
+        glm::vec3 body;
+        glm::vec3 cockpit;
+        glm::vec3 thruster;
+        glm::vec3 wing;
+    };
+
     class SpaceShip
     {
     public:
         SpaceShip();
         void Init();
+        void Init(const glm::vec3& initialPosition, const SpaceShipColors& colors, const std::string& meshPrefix);
         void Move(const glm::vec3& localInput, float distance);
         void RotateYaw(float angle);
+        void SetPosition(const glm::vec3& position);
+        void SetYawAngle(float angle);
         void Reset();
         glm::vec3 GetPosition() const;
         glm::vec3 GetForward() const;

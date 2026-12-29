@@ -4,6 +4,7 @@
 
 #include "components/simple_scene.h"
 #include "lab_m1/Tema2/AsteroidField.h"
+#include "lab_m1/Tema2/AutonomousShips.h"
 #include "lab_m1/Tema2/SolarSystem.h"
 #include "lab_m1/Tema2/SpaceShip.h"
 
@@ -27,6 +28,7 @@ namespace tema2
 
         SolarSystem solarSystem;
         AsteroidField asteroidField;
+        AutonomousShips autonomousShips;
         SpaceShip spaceShip;
         std::vector<Projectile> projectiles;
 

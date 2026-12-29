@@ -14,6 +14,7 @@ namespace tema2
     void Scene::Init(){
         solarSystem.Init();
         asteroidField.Init(solarSystem);
+        autonomousShips.Init();
         spaceShip.Init();
         meshes["projectile"] = ::tema2Meshes::CreateSphere("projectile", 0.12f, glm::vec3(1.0f, 0.9f, 0.2f), 1);
         UpdateFollowCamera();
@@ -30,6 +31,7 @@ namespace tema2
     void Scene::Update(float deltaTimeSeconds){
         solarSystem.Update(deltaTimeSeconds);
         asteroidField.Update(deltaTimeSeconds, solarSystem);
+        autonomousShips.Update(deltaTimeSeconds);
         UpdateFollowCamera();
 
         const float projectileSpeed = 20.0f;
@@ -60,6 +62,13 @@ namespace tema2
             glm::mat4 asteroidModelMatrix = glm::translate(glm::mat4(1.0f), asteroid.position);
             asteroidModelMatrix = glm::scale(asteroidModelMatrix, glm::vec3(asteroid.radius));
             RenderMesh(asteroid.mesh, shaders["VertexColor"], asteroidModelMatrix);
+        }
+
+        for (const AutonomousShip& ship : autonomousShips.GetShips()){
+            const glm::mat4 shipModelMatrix = ship.ship.GetModelMatrix();
+            for (const SpaceShipPart& part : ship.ship.GetParts()){
+                RenderMesh(part.mesh, shaders["VertexColor"], shipModelMatrix * part.localModelMatrix);
+            }
         }
 
         const glm::mat4 shipModelMatrix = spaceShip.GetModelMatrix();
