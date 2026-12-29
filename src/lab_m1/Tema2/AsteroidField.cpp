@@ -32,9 +32,27 @@ namespace tema2
         const glm::vec3 sunPosition(sun.modelMatrix[3]);
         const std::vector<Planet>& planets = solarSystem.GetPlanets();
 
+        struct AsteroidShape
+        {
+            float amplitude;
+            float frequency;
+            glm::vec3 offset;
+        };
+        const AsteroidShape shapeConfigs[] =
+        {
+            {0.24f, 3.5f, glm::vec3(0.0f, 0.0f, 0.0f)},
+            {0.32f, 5.0f, glm::vec3(7.0f, 2.0f, -3.0f)},
+            {0.40f, 6.5f, glm::vec3(-4.0f, 5.0f, 8.0f)}
+        };
+        const size_t shapeConfigCount = sizeof(shapeConfigs) / sizeof(shapeConfigs[0]);
+
         for (unsigned int i = 0; i < asteroidCount; ++i){
             Asteroid asteroid;
             asteroid.radius = radiusDistribution(generator);
+            const AsteroidShape& shape = shapeConfigs[i % shapeConfigCount];
+            asteroid.deformationAmplitude = shape.amplitude;
+            asteroid.deformationFrequency = shape.frequency;
+            asteroid.deformationOffset = shape.offset;
             bool clearPosition = false;
 
             while (!clearPosition){
@@ -95,7 +113,7 @@ namespace tema2
                 color * colorTintDistribution(generator),
                 color * colorTintDistribution(generator)
             );
-            asteroid.mesh = ::tema2Meshes::CreateSphere("asteroid_" + std::to_string(i), 1.0f, asteroidColor, 1);
+            asteroid.mesh = ::tema2Meshes::CreateSphere("asteroid_" + std::to_string(i), 1.0f, asteroidColor, 2);
             asteroids.push_back(asteroid);
         }
     }

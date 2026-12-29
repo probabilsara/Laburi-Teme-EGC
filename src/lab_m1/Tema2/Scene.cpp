@@ -59,6 +59,12 @@ namespace tema2
         spaceShip.Init();
         meshes["projectile"] = ::tema2Meshes::CreateSphere("projectile", projectileRadius, glm::vec3(1.0f, 0.9f, 0.2f), 1);
 
+        Shader* asteroidShader = new Shader("AsteroidDeformation");
+        asteroidShader->AddShader(PATH_JOIN(window->props.selfDir, SOURCE_PATH::M1, "Tema2", "shaders", "AsteroidDeformation.VS.glsl"), GL_VERTEX_SHADER);
+        asteroidShader->AddShader(PATH_JOIN(window->props.selfDir, SOURCE_PATH::M1, "Tema2", "shaders", "AsteroidDeformation.FS.glsl"), GL_FRAGMENT_SHADER);
+        asteroidShader->CreateAndLink();
+        shaders[asteroidShader->GetName()] = asteroidShader;
+
         const glm::ivec2 resolution = window->GetResolution();
         textRenderer = new gfxc::TextRenderer(window->props.selfDir, resolution.x, resolution.y);
         textRenderer->Load(PATH_JOIN(window->props.selfDir, RESOURCE_PATH::FONTS, "Hack-Bold.ttf"), 18);
@@ -141,13 +147,23 @@ namespace tema2
             }
         }
 
+        Shader* asteroidShader = shaders["AsteroidDeformation"];
+        const GLint deformationAmplitudeLocation = asteroidShader->GetUniformLocation("deformationAmplitude");
+        const GLint deformationFrequencyLocation = asteroidShader->GetUniformLocation("deformationFrequency");
+        const GLint deformationOffsetLocation = asteroidShader->GetUniformLocation("deformationOffset");
         for (const Asteroid& asteroid : asteroidField.GetAsteroids()){
             if (asteroid.isDestroyed){
                 continue;
             }
             glm::mat4 asteroidModelMatrix = glm::translate(glm::mat4(1.0f), asteroid.position);
-            asteroidModelMatrix = glm::scale(asteroidModelMatrix, glm::vec3(asteroid.radius));
-            RenderMesh(asteroid.mesh, shaders["VertexColor"], asteroidModelMatrix);
+            const float meshScale = asteroid.radius / (1.0f + asteroid.deformationAmplitude);
+            asteroidModelMatrix = glm::scale(asteroidModelMatrix, glm::vec3(meshScale));
+
+            asteroidShader->Use();
+            glUniform1f(deformationAmplitudeLocation, asteroid.deformationAmplitude);
+            glUniform1f(deformationFrequencyLocation, asteroid.deformationFrequency);
+            glUniform3f(deformationOffsetLocation, asteroid.deformationOffset.x, asteroid.deformationOffset.y, asteroid.deformationOffset.z);
+            RenderMesh(asteroid.mesh, asteroidShader, asteroidModelMatrix);
         }
 
         for (const AutonomousShip& ship : autonomousShips.GetShips()){

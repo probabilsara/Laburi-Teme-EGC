@@ -13,6 +13,9 @@ namespace tema2
         glm::vec3 position;
         glm::vec3 velocity;
         float radius;
+        float deformationAmplitude;
+        float deformationFrequency;
+        glm::vec3 deformationOffset;
         glm::vec3 initialPosition;
         glm::vec3 initialVelocity;
         float initialRadius;
